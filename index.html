@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101b19" />
+  <title>KERALA TUSKERS FC | Virtual World</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="loading">Entering the Tuskers world…</div>
+  <header class="hud">
+    <a class="brand" href="./" aria-label="Kerala Tuskers FC home">
+      <span class="brand-mark">KT</span>
+      <span><strong>KERALA TUSKERS FC</strong><small>VIRTUAL WORLD</small></span>
+    </a>
+    <div class="hud-right">
+      <span class="status"><i></i> WORLD PREVIEW</span>
+      <button id="help-button" type="button">HOW TO MOVE</button>
+    </div>
+  </header>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">A WORLD BUILT TOGETHER</p>
+      <h1>Welcome to the<br /><em>Tuskers World.</em></h1>
+      <p class="intro-copy">Explore our land. The stadium zone is reserved for a future episode.</p>
+    </section>
+    <div id="world" aria-label="Interactive 3D virtual football world"></div>
+    <div class="bottom-hud">
+      <span class="location"><b>YOUR LOCATION</b><strong id="location-name">MAIN GROUNDS</strong></span>
+      <span class="hint">W A S D / ARROW KEYS TO WALK · DRAG TO LOOK</span>
+    </div>
+  </main>
+  <div class="modal hidden" id="help-modal">
+    <div class="modal-card">
+      <button class="close" id="close-help" aria-label="Close">×</button>
+      <p class="eyebrow">CONTROLS</p>
+      <h2>Explore the grounds</h2>
+      <p><b>W A S D</b> or <b>Arrow keys</b> — Move around</p>
+      <p><b>Drag</b> — Look around</p>
+      <p><b>Scroll</b> — Zoom in or out</p>
+      <p class="muted">This is the first world preview. More areas will be added as the club story progresses.</p>
+    </div>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
