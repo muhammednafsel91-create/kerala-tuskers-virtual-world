@@ -154,7 +154,7 @@ function createRainSystem(scene, isMobile) {
   return {
     lines,
     mat,
-    update(dt, cameraPos, intensity, windStrength) {
+    update(dt, cameraPos, intensity, windStrength, densityScale = 1.0) {
       if (intensity < 0.04) {
         lines.visible = false;
         return;
@@ -164,7 +164,7 @@ function createRainSystem(scene, isMobile) {
       const posAttr = geo.attributes.position;
       const arr = posAttr.array;
       const windX = windStrength * 2.4;
-      const activeCount = Math.floor(count * Math.min(1, intensity));
+      const activeCount = Math.max(40, Math.floor(count * Math.min(1, intensity) * densityScale));
 
       for (let i = 0; i < activeCount; i++) {
         let ox = offsets[i * 3];
@@ -244,6 +244,8 @@ export function createLightingAndWeather(
     const [minS, maxS] = KTFC_CONFIG.WEATHER_CHANGE_RANGE_SEC;
     return minS + Math.random() * (maxS - minS);
   };
+
+  let qualityPreset = "high";
 
   // Simulation state (starts Day 1 · 08:30 AM, Clear Sunny)
   const sim = {
@@ -407,10 +409,14 @@ export function createLightingAndWeather(
     hemi.groundColor.copy(_hemiGroundNight).lerp(_hemiGroundDay, dayFactor);
     hemi.intensity = THREE.MathUtils.lerp(0.55, 1.15, dayFactor) + sim.lightningFlash * 1.5;
 
-    rimLight.intensity = THREE.MathUtils.lerp(0.52, 0.35, dayFactor);
+    const isLow = qualityPreset === "low";
+    rimLight.intensity = THREE.MathUtils.lerp(0.52, 0.35, dayFactor) * (isLow ? 0.55 : 1.0);
 
     scene.fog.color.copy(_hor);
-    scene.fog.density = THREE.MathUtils.lerp(0.0020, 0.00125, dayFactor) * sim.currentFogMult;
+    scene.fog.density =
+      THREE.MathUtils.lerp(0.0020, 0.00125, dayFactor) *
+      sim.currentFogMult *
+      (isLow ? 1.38 : 1.0);
     renderer.toneMappingExposure = THREE.MathUtils.lerp(1.18, 1.06, dayFactor);
 
     if (scene.environment && "environmentIntensity" in scene) {
@@ -443,7 +449,7 @@ export function createLightingAndWeather(
       if (campusRefs.siteFloodLight) {
         campusRefs.siteFloodLight.intensity = THREE.MathUtils.lerp(
           campusRefs.siteFloodLight.intensity,
-          targetFloodPower * 900,
+          targetFloodPower * (isLow ? 450 : 900),
           lk,
         );
       }
@@ -467,12 +473,19 @@ export function createLightingAndWeather(
     }
 
     // Update slanted 3D BufferGeometry rain streaks & ambient audio
-    rain.update(dt, cameraPos, sim.currentRain, sim.gustWind);
+    rain.update(dt, cameraPos, sim.currentRain, sim.gustWind, isLow ? 0.35 : 1.0);
     weatherAudio?.update(sim.currentRain, sim.gustWind);
+  };
+
+  const setQuality = (preset) => {
+    qualityPreset = preset === "low" ? "low" : "high";
+    keyLight.castShadow = !isSoftwareGl && qualityPreset === "high";
   };
 
   return {
     sim,
+    setQuality,
+    getQuality: () => qualityPreset,
     update,
   };
 }

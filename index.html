@@ -9,16 +9,30 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.json"><link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css">
 <style>#reload-world{border:1px solid #d5b66f;background:#d5b66f;color:#101b19;padding:12px 18px;font-weight:800;letter-spacing:.12em;border-radius:3px}#reload-world[hidden]{display:none}</style></head>
 <body>
-<div id="loading"><div class="loader-mark">KT</div><span id="loading-message">PREPARING YOUR CAMPUS</span><button id="reload-world" hidden>RELOAD WORLD</button></div>
+<div id="loading" role="status" aria-live="polite">
+  <div class="loader-mark">KT</div>
+  <div class="loader-brand">KERALA TUSKERS FC</div>
+  <div class="loader-bar"><div class="loader-fill" id="loading-progress-fill"></div></div>
+  <span id="loading-message">INITIALIZING CAMPUS · 0%</span>
+  <button id="enter-city-btn" class="enter-city-btn" type="button" hidden>ENTER CITY <span>→</span></button>
+  <button id="reload-world" hidden>RELOAD WORLD</button>
+</div>
 
 <header class="hud">
   <a class="brand" href="./"><span class="brand-mark">KT</span><span><strong>KERALA TUSKERS FC</strong><small>VIRTUAL WORLD</small></span></a>
   <div class="top-actions">
+    <button id="hide-hud-btn" type="button" aria-label="Hide HUD for clean screenshots" title="Clean Camera">
+      <svg viewBox="0 0 18 18" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 9s2.7-4.8 7.5-4.8S16.5 9 16.5 9s-2.7 4.8-7.5 4.8S1.5 9 1.5 9Z"/><circle cx="9" cy="9" r="2.2"/></svg>
+    </button>
     <button id="install-button" hidden>INSTALL APP</button>
     <button id="fullscreen-button" aria-label="Fullscreen">⛶</button>
     <button id="help-button">HOW TO PLAY</button>
   </div>
 </header>
+
+<button id="show-hud-btn" class="show-hud-btn" type="button" aria-label="Show HUD" title="Show HUD">
+  <svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 9s2.7-4.8 7.5-4.8S16.5 9 16.5 9s-2.7 4.8-7.5 4.8S1.5 9 1.5 9Z"/><circle cx="9" cy="9" r="2.2"/><path d="M3 3l12 12"/></svg>
+</button>
 
 <div class="status-pill" aria-label="Live campus time and weather">
   <span id="status-time">Day 1 · 08:30 AM</span>
@@ -86,16 +100,36 @@
 
 <div class="modal hidden" id="help-modal">
   <div class="modal-card">
-    <button class="close" id="close-help">×</button>
-    <p class="eyebrow">CONTROLS</p>
+    <button class="close" id="close-help" type="button" aria-label="Close settings">×</button>
+    <p class="eyebrow">CONTROLS &amp; SETTINGS</p>
     <h2>Explore the campus</h2>
+    <div class="settings-panel">
+      <div class="setting-row">
+        <span class="setting-label">Graphics</span>
+        <div class="seg-toggle" role="group" aria-label="Graphics quality">
+          <button id="gfx-high" class="seg-btn active" type="button">HIGH</button>
+          <button id="gfx-low" class="seg-btn" type="button">LOW</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Camera Speed</span>
+        <div class="slider-wrap">
+          <input id="cam-speed-slider" type="range" min="0.5" max="2.0" step="0.1" value="1.0" aria-label="Camera orbit speed">
+          <strong id="cam-speed-val">1.0x</strong>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Stuck somewhere?</span>
+        <button id="reset-spawn-btn" class="reset-spawn-btn" type="button">Reset to Main Gate</button>
+      </div>
+    </div>
     <p><b>MOVE joystick / W A S D</b> — Walk relative to camera view</p>
     <p><b>Swipe anywhere on screen</b> — Rotate camera &amp; turn character</p>
     <p><b>Pinch / Scroll</b> — Zoom in and out</p>
     <p><b>CAM button (or C)</b> — Cycle Follow, Close &amp; Aerial cams</p>
     <p><b>SPRINT / Shift · JUMP / Space</b> — Run faster and jump</p>
-    <p><b>Speaker icon</b> — Toggle optional rain, wind &amp; thunder audio ambience</p>
-    <p class="muted">Turn your phone sideways for wide landscape play. Time, Kerala monsoon weather, drainage, stadium lighting, and retractable roof run automatically in real time.</p>
+    <p><b>Eye icon · Speaker icon</b> — Clean screenshot mode &amp; ambient rain audio</p>
+    <p class="muted">Progress auto-saves every 5 seconds. Time, Kerala monsoon weather, drainage, lighting, and retractable roof run automatically in real time.</p>
   </div>
 </div>
 
@@ -132,8 +166,35 @@
   </div>
 </div>
 
+<div id="rotate-hint" class="rotate-hint" hidden aria-live="polite">
+  <div class="rotate-card">
+    <svg class="rotate-ico" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="#d4af37" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="14" y="6" width="20" height="32" rx="4"/>
+      <line x1="22" y1="33" x2="26" y2="33"/>
+      <path d="M8 24a16 16 0 0 0 6 12"/>
+      <path d="M40 24a16 16 0 0 0-6-12"/>
+    </svg>
+    <p class="eyebrow">BEST VIEW</p>
+    <h3>Rotate your phone to Landscape for the best view</h3>
+    <button id="dismiss-rotate" class="dismiss-rotate-btn" type="button">Continue Anyway</button>
+  </div>
+</div>
+
+<div id="webgl-fallback" class="webgl-fallback" hidden role="alert">
+  <div class="fallback-card">
+    <div class="loader-mark">KT</div>
+    <p class="eyebrow">DISPLAY INTERRUPTED</p>
+    <h2 id="webgl-fallback-title">3D View Paused</h2>
+    <p id="webgl-fallback-msg">The graphics context was interrupted on this device. You can switch to Low Graphics for smoother performance or reload the city.</p>
+    <div class="fallback-actions">
+      <button id="fallback-low-reload" class="enter-city-btn" type="button">Switch to Low Graphics &amp; Reload</button>
+      <button id="fallback-reload" class="reset-spawn-btn" type="button">Reload City</button>
+    </div>
+  </div>
+</div>
+
 <script>
-(()=>{const screen=document.querySelector("#loading"),message=document.querySelector("#loading-message"),retry=document.querySelector("#reload-world");const fail=()=>{if(!screen||screen.classList.contains("done"))return;message.textContent="WORLD IS TAKING LONGER TO LOAD";retry.hidden=false};retry?.addEventListener("click",()=>location.reload());setTimeout(fail,12000);window.addEventListener("error",fail);window.addEventListener("unhandledrejection",fail)})();
+(()=>{const screen=document.querySelector("#loading"),message=document.querySelector("#loading-message"),retry=document.querySelector("#reload-world"),enterBtn=document.querySelector("#enter-city-btn");const fail=()=>{if(!screen||screen.classList.contains("done")||!enterBtn?.hidden)return;if(message)message.textContent="WORLD IS TAKING LONGER TO LOAD";if(retry)retry.hidden=false};retry?.addEventListener("click",()=>location.reload());setTimeout(fail,15000);window.addEventListener("error",fail);window.addEventListener("unhandledrejection",fail)})();
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module" src="./main.js"></script>

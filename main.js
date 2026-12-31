@@ -24,40 +24,110 @@ const isSoftwareGl = (() => {
 const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || window.innerWidth < 768;
 
 // -----------------------------------------------------------------------------
-// Renderer, Scene, Camera & Studio Environment Reflections
+// Auto-Save (localStorage) & Branded Loading Progress Helpers
 // -----------------------------------------------------------------------------
+const SAVE_KEY = "ktfc_city_save_v1";
+const DEFAULT_SPAWN = { x: 0, z: 166, yaw: 0 };
+
+function readSave() {
+  try {
+    const raw = window.localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+const savedState = readSave();
+let graphicsPreset = savedState?.graphicsPreset === "low" ? "low" : "high";
+let cameraSensitivity =
+  typeof savedState?.cameraSensitivity === "number" && Number.isFinite(savedState.cameraSensitivity)
+    ? THREE.MathUtils.clamp(savedState.cameraSensitivity, 0.5, 2.0)
+    : 1.0;
+
 const mount = document.querySelector("#world");
 const loadingEl = document.querySelector("#loading");
+const loadingMsgEl = document.querySelector("#loading-message");
+const loadingFillEl = document.querySelector("#loading-progress-fill");
+const enterCityBtn = document.querySelector("#enter-city-btn");
+const webglFallbackEl = document.querySelector("#webgl-fallback");
+const webglFallbackTitleEl = document.querySelector("#webgl-fallback-title");
+const webglFallbackMsgEl = document.querySelector("#webgl-fallback-msg");
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color("#cde2ef");
+function setLoadProgress(pct, label) {
+  if (loadingFillEl) loadingFillEl.style.width = `${pct}%`;
+  if (loadingMsgEl) loadingMsgEl.textContent = `${label} · ${pct}%`;
+}
 
-const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 1480);
-const renderer = new THREE.WebGLRenderer({
-  antialias: !isSoftwareGl,
-  powerPreference: "high-performance",
+function showWebglFallback(title, msg) {
+  if (webglFallbackTitleEl) webglFallbackTitleEl.textContent = title;
+  if (webglFallbackMsgEl) webglFallbackMsgEl.textContent = msg;
+  if (webglFallbackEl) webglFallbackEl.hidden = false;
+  loadingEl?.classList.add("done");
+}
+
+document.querySelector("#fallback-low-reload")?.addEventListener("click", () => {
+  try {
+    const prev = readSave() || {};
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify({ ...prev, graphicsPreset: "low" }));
+  } catch {
+    // Ignore storage quota errors
+  }
+  window.location.reload();
 });
-renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
-renderer.shadowMap.enabled = !isSoftwareGl;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-mount.appendChild(renderer.domElement);
-
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-if ("environmentIntensity" in scene) scene.environmentIntensity = 0.85;
-pmrem.dispose();
+document.querySelector("#fallback-reload")?.addEventListener("click", () => {
+  window.location.reload();
+});
 
 // -----------------------------------------------------------------------------
-// World: Day/Night + Weather + Rain, 640m x 540m Master-Plan v2 Campus & KTFC Player
+// Renderer, Scene, Camera & World Initialization (guarded by try/catch)
 // -----------------------------------------------------------------------------
-const weatherAudio = createWeatherAudio();
-const env = createLightingAndWeather(scene, { isSoftwareGl, isMobile, weatherAudio });
-const campus = buildCampus(scene, renderer, { isMobile, isSoftwareGl });
-const player = createPlayer(scene);
+let scene, camera, renderer, weatherAudio, env, campus, player;
+try {
+  setLoadProgress(15, "PREPARING RENDERER");
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color("#cde2ef");
+
+  camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 1480);
+  renderer = new THREE.WebGLRenderer({
+    antialias: !isSoftwareGl && graphicsPreset === "high",
+    powerPreference: "high-performance",
+  });
+  renderer.setPixelRatio(
+    isSoftwareGl || graphicsPreset === "low" ? 1 : Math.min(window.devicePixelRatio, 2),
+  );
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.shadowMap.enabled = !isSoftwareGl && graphicsPreset === "high";
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  mount.appendChild(renderer.domElement);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  if ("environmentIntensity" in scene) scene.environmentIntensity = 0.85;
+  pmrem.dispose();
+
+  setLoadProgress(42, "BUILDING LIGHTING & WEATHER");
+  weatherAudio = createWeatherAudio();
+  env = createLightingAndWeather(scene, { isSoftwareGl, isMobile, weatherAudio });
+  env.setQuality(graphicsPreset);
+
+  setLoadProgress(70, "LOADING 26-PLOT CAMPUS");
+  campus = buildCampus(scene, renderer, { isMobile, isSoftwareGl });
+  player = createPlayer(scene);
+  setLoadProgress(88, "RESTORING SESSION");
+} catch {
+  showWebglFallback(
+    "Graphics Unavailable",
+    "WebGL could not start on this device. Try switching to Low Graphics or reloading the city.",
+  );
+  throw new Error("KTFC WebGL initialization aborted cleanly");
+}
 const campusNav = createCampusNavigation({
   onFastTravel(tx, tz) {
     const clampedX = THREE.MathUtils.clamp(tx, -314, 314);
@@ -150,7 +220,7 @@ canvas.addEventListener("pointermove", (e) => {
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
   if (activePointers.size === 1) {
-    const sens = e.pointerType === "touch" ? 0.0058 : 0.0044;
+    const sens = (e.pointerType === "touch" ? 0.0058 : 0.0044) * cameraSensitivity;
     camYaw -= dx * sens;
     targetPitch = THREE.MathUtils.clamp(targetPitch + dy * sens * 0.72, 0.06, 1.18);
     camPitch = targetPitch;
@@ -282,6 +352,7 @@ audioToggleBtn?.addEventListener("click", (e) => {
     "aria-label",
     muted ? "Unmute rain and thunder ambience" : "Mute rain and thunder ambience",
   );
+  saveProgressNow();
 });
 
 let photoToastTimer = 0;
@@ -322,10 +393,67 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 
 // -----------------------------------------------------------------------------
-// Main Render & Physics Loop
+// Restore Saved State (fallback safely to default South Main Gate spawn)
+// -----------------------------------------------------------------------------
+function syncAudioBtnUI(muted) {
+  if (!audioToggleBtn) return;
+  audioToggleBtn.classList.toggle("muted", muted);
+  audioToggleBtn.setAttribute("aria-pressed", String(!muted));
+  audioToggleBtn.setAttribute(
+    "aria-label",
+    muted ? "Unmute rain and thunder ambience" : "Mute rain and thunder ambience",
+  );
+}
+
+if (savedState) {
+  if (Number.isFinite(savedState.x) && Number.isFinite(savedState.z)) {
+    const cx = THREE.MathUtils.clamp(savedState.x, -314, 314);
+    const cz = THREE.MathUtils.clamp(savedState.z, -284, 245);
+    const safe = campus.resolvePlayerCollision(cx, cz, 0.42);
+    player.group.position.set(safe.x, 0.04, safe.z);
+  }
+  if (Number.isFinite(savedState.camYaw)) {
+    camYaw = savedState.camYaw;
+    player.group.rotation.y = camYaw;
+  }
+  if (Number.isFinite(savedState.day) && savedState.day >= 1) {
+    env.sim.day = Math.floor(savedState.day);
+  }
+  if (Number.isFinite(savedState.hour) && savedState.hour >= 0 && savedState.hour < 24) {
+    env.sim.hour = savedState.hour;
+  }
+  if (typeof savedState.muted === "boolean") {
+    weatherAudio.setMuted(savedState.muted);
+    syncAudioBtnUI(savedState.muted);
+  }
+}
+
+function saveProgressNow() {
+  try {
+    const payload = {
+      x: Number(player.group.position.x.toFixed(2)),
+      z: Number(player.group.position.z.toFixed(2)),
+      camYaw: Number(camYaw.toFixed(4)),
+      day: env.sim.day,
+      hour: Number(env.sim.hour.toFixed(4)),
+      graphicsPreset,
+      cameraSensitivity: Number(cameraSensitivity.toFixed(2)),
+      muted: weatherAudio.isMuted,
+    };
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore restricted/private-mode storage errors
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Main Render & Physics Loop (with Auto-Pause & 5s Auto-Save)
 // -----------------------------------------------------------------------------
 const clock = new THREE.Clock();
 let frameId = 0;
+let isPaused = false;
+let contextLost = false;
+let saveAccum = 0;
 let lastHudUpdate = -1;
 let lastLocationText = "";
 let lastTimeText = "";
@@ -354,8 +482,15 @@ function afterDraw(cb) {
 }
 
 function tick() {
+  if (isPaused || contextLost) return;
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
+
+  saveAccum += dt;
+  if (saveAccum >= 5.0) {
+    saveAccum = 0;
+    saveProgressNow();
+  }
 
   env.update(dt, elapsed, renderer, camera.position, campus);
 
@@ -498,9 +633,49 @@ function tick() {
 
   renderer.render(scene, camera);
 
-  if (isSoftwareGl) afterDraw(tick);
-  else frameId = window.requestAnimationFrame(tick);
+  if (!isPaused && !contextLost) {
+    if (isSoftwareGl) afterDraw(tick);
+    else frameId = window.requestAnimationFrame(tick);
+  }
 }
+
+function pauseSimulation() {
+  if (isPaused) return;
+  isPaused = true;
+  window.cancelAnimationFrame(frameId);
+  window.clearTimeout(frameId);
+  weatherAudio.suspend();
+  saveProgressNow();
+}
+
+function resumeSimulation() {
+  if (!isPaused || contextLost) return;
+  isPaused = false;
+  clock.getDelta(); // Discard elapsed paused gap so nothing jumps or teleports
+  weatherAudio.resume();
+  tick();
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) pauseSimulation();
+  else resumeSimulation();
+});
+
+canvas.addEventListener("webglcontextlost", (e) => {
+  e.preventDefault();
+  contextLost = true;
+  pauseSimulation();
+  showWebglFallback(
+    "3D Display Interrupted",
+    "WebGL context was lost on this device. Switch to Low Graphics for smoother performance or reload the city.",
+  );
+});
+
+canvas.addEventListener("webglcontextrestored", () => {
+  contextLost = false;
+  if (webglFallbackEl) webglFallbackEl.hidden = true;
+  resumeSimulation();
+});
 
 // -----------------------------------------------------------------------------
 // Fullscreen Helpers (with webkit fallback + orientation lock attempt)
@@ -555,21 +730,105 @@ function syncFullscreenIcon() {
 }
 
 // -----------------------------------------------------------------------------
-// Welcome -> Play, Orientation / Resize Handling, Fullscreen, Help & PWA
+// Enter City, Settings Controls, Clean Camera, Rotate Hint & PWA
 // -----------------------------------------------------------------------------
-document.querySelector("#enter-world")?.addEventListener("click", async () => {
+const rotateHintEl = document.querySelector("#rotate-hint");
+let rotateDismissed = false;
+
+function updateRotateHint() {
+  if (!rotateHintEl) return;
+  const isPortraitNarrow = window.innerHeight > window.innerWidth && window.innerWidth <= 900;
+  rotateHintEl.hidden = !(isPlaying && isPortraitNarrow && !rotateDismissed);
+}
+
+document.querySelector("#dismiss-rotate")?.addEventListener("click", () => {
+  rotateDismissed = true;
+  if (rotateHintEl) rotateHintEl.hidden = true;
+});
+
+async function startCitySession() {
   isPlaying = true;
   document.body.classList.add("playing");
-  camYaw = 0;
   camPitch = CAM_PRESETS[0].pitch;
   targetPitch = CAM_PRESETS[0].pitch;
   camZoom = CAM_PRESETS[0].zoom;
   targetZoom = CAM_PRESETS[0].zoom;
-
-  if (!getFullscreenElement()) {
-    await enterFullscreen();
+  try {
+    weatherAudio.unlock();
+  } catch {
+    // Ignore audio restrictions
+  }
+  loadingEl?.classList.add("done");
+  try {
+    if (!getFullscreenElement()) {
+      await enterFullscreen();
+    }
+  } catch {
+    // Fullscreen optional on unsupported browsers
   }
   handleResize();
+  updateRotateHint();
+}
+
+enterCityBtn?.addEventListener("click", startCitySession);
+document.querySelector("#enter-world")?.addEventListener("click", startCitySession);
+
+// Clean Camera / Hide HUD toggle
+document.querySelector("#hide-hud-btn")?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  document.body.classList.add("hud-hidden");
+});
+document.querySelector("#show-hud-btn")?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  document.body.classList.remove("hud-hidden");
+});
+
+// Low / High Graphics segmented toggle inside Settings
+const gfxHighBtn = document.querySelector("#gfx-high");
+const gfxLowBtn = document.querySelector("#gfx-low");
+
+function applyGraphicsPreset(preset) {
+  graphicsPreset = preset === "low" ? "low" : "high";
+  const isLow = graphicsPreset === "low";
+  renderer.setPixelRatio(isSoftwareGl || isLow ? 1 : Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = !isSoftwareGl && !isLow;
+  renderer.shadowMap.needsUpdate = true;
+  env.setQuality(graphicsPreset);
+  gfxHighBtn?.classList.toggle("active", !isLow);
+  gfxLowBtn?.classList.toggle("active", isLow);
+  saveProgressNow();
+}
+
+gfxHighBtn?.addEventListener("click", () => applyGraphicsPreset("high"));
+gfxLowBtn?.addEventListener("click", () => applyGraphicsPreset("low"));
+gfxHighBtn?.classList.toggle("active", graphicsPreset === "high");
+gfxLowBtn?.classList.toggle("active", graphicsPreset === "low");
+
+// Camera Speed slider inside Settings (0.5x – 2.0x)
+const camSpeedSlider = document.querySelector("#cam-speed-slider");
+const camSpeedVal = document.querySelector("#cam-speed-val");
+if (camSpeedSlider) camSpeedSlider.value = cameraSensitivity.toFixed(1);
+if (camSpeedVal) camSpeedVal.textContent = `${cameraSensitivity.toFixed(1)}x`;
+camSpeedSlider?.addEventListener("input", () => {
+  cameraSensitivity = THREE.MathUtils.clamp(Number(camSpeedSlider.value) || 1.0, 0.5, 2.0);
+  if (camSpeedVal) camSpeedVal.textContent = `${cameraSensitivity.toFixed(1)}x`;
+  saveProgressNow();
+});
+
+// Reset to Main Gate respawn button inside Settings
+document.querySelector("#reset-spawn-btn")?.addEventListener("click", () => {
+  const safe = campus.resolvePlayerCollision(DEFAULT_SPAWN.x, DEFAULT_SPAWN.z, 0.42);
+  player.group.position.set(safe.x, 0.04, safe.z);
+  camYaw = DEFAULT_SPAWN.yaw;
+  player.group.rotation.y = camYaw;
+  jumpVelocity = 0;
+  onGround = true;
+  if (locationEl) {
+    lastLocationText = campus.getZoneNameAt(safe.x, safe.z);
+    locationEl.textContent = lastLocationText;
+  }
+  helpModal?.classList.add("hidden");
+  saveProgressNow();
 });
 
 function handleResize() {
@@ -577,8 +836,11 @@ function handleResize() {
   const h = window.visualViewport?.height || window.innerHeight;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(
+    isSoftwareGl || graphicsPreset === "low" ? 1 : Math.min(window.devicePixelRatio, 2),
+  );
   renderer.setSize(w, h);
+  updateRotateHint();
 }
 window.addEventListener("resize", handleResize);
 window.addEventListener("orientationchange", () => window.setTimeout(handleResize, 180));
@@ -625,11 +887,12 @@ if ("serviceWorker" in navigator) {
 
 if (!isSoftwareGl) renderer.compile(scene, camera);
 tick();
-window.setTimeout(() => loadingEl?.classList.add("done"), 450);
+setLoadProgress(100, "READY TO EXPLORE");
+if (enterCityBtn) enterCityBtn.hidden = false;
 
 window.addEventListener("pagehide", () => {
-  window.cancelAnimationFrame(frameId);
-  window.clearTimeout(frameId);
+  pauseSimulation();
+  saveProgressNow();
   weatherAudio.dispose();
   renderer.dispose();
 });

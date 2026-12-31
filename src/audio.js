@@ -105,6 +105,31 @@ export function createWeatherAudio() {
     get isMuted() {
       return muted;
     },
+    unlock() {
+      // Safely initialize/resume AudioContext on user gesture; respects muted state gain
+      if (!muted) {
+        ensureContext();
+      } else if (ctx && ctx.state === "suspended") {
+        ctx.resume().catch(() => {});
+      }
+    },
+    setMuted(nextMuted) {
+      muted = Boolean(nextMuted);
+      if (!muted) {
+        ensureContext();
+      } else if (ctx && rainGain && windGain) {
+        const now = ctx.currentTime;
+        rainGain.gain.setTargetAtTime(0, now, 0.12);
+        windGain.gain.setTargetAtTime(0, now, 0.12);
+      }
+      return muted;
+    },
+    suspend() {
+      if (ctx && ctx.state === "running") ctx.suspend().catch(() => {});
+    },
+    resume() {
+      if (!muted && ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+    },
     toggleMute() {
       muted = !muted;
       if (!muted) {
