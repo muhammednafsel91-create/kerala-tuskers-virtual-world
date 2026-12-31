@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { createLightingAndWeather, formatGameTime } from "./src/environment.js";
+import { createWeatherAudio } from "./src/audio.js";
 import { buildCampus } from "./src/campus.js";
 import { createPlayer } from "./src/player.js";
 
@@ -52,7 +53,8 @@ pmrem.dispose();
 // -----------------------------------------------------------------------------
 // World: Day/Night + Weather + Rain, 400m x 300m Master-Plan Campus & KTFC Player
 // -----------------------------------------------------------------------------
-const env = createLightingAndWeather(scene, { isSoftwareGl, isMobile });
+const weatherAudio = createWeatherAudio();
+const env = createLightingAndWeather(scene, { isSoftwareGl, isMobile, weatherAudio });
 const campus = buildCampus(scene, renderer, { isMobile, isSoftwareGl });
 const player = createPlayer(scene);
 
@@ -98,8 +100,8 @@ const stick = document.querySelector("#stick-area");
 const knob = document.querySelector("#stick-knob");
 const statusTimeEl = document.querySelector("#status-time");
 const statusWeatherEl = document.querySelector("#status-weather");
-const statusRoofEl = document.querySelector("#status-roof");
-const speedToggleBtn = document.querySelector("#speed-toggle");
+const statusWeatherIconEl = document.querySelector("#status-weather-icon");
+const audioToggleBtn = document.querySelector("#audio-toggle");
 
 // -----------------------------------------------------------------------------
 // Full-Screen Drag-to-Rotate + Two-Finger Pinch-to-Zoom (works anywhere on open canvas)
@@ -253,11 +255,15 @@ cameraBtn?.addEventListener("click", (e) => {
   cameraBtn.textContent = preset.label;
 });
 
-speedToggleBtn?.addEventListener("click", (e) => {
+audioToggleBtn?.addEventListener("click", (e) => {
   e.stopPropagation();
-  env.sim.speedMultiplier = env.sim.speedMultiplier === 1 ? 5 : 1;
-  speedToggleBtn.textContent = `${env.sim.speedMultiplier}x`;
-  speedToggleBtn.classList.toggle("fast", env.sim.speedMultiplier > 1);
+  const muted = weatherAudio.toggleMute();
+  audioToggleBtn.classList.toggle("muted", muted);
+  audioToggleBtn.setAttribute("aria-pressed", String(!muted));
+  audioToggleBtn.setAttribute(
+    "aria-label",
+    muted ? "Unmute rain and thunder ambience" : "Mute rain and thunder ambience",
+  );
 });
 
 window.addEventListener("keydown", (e) => {
@@ -282,7 +288,7 @@ let lastHudUpdate = -1;
 let lastLocationText = "";
 let lastTimeText = "";
 let lastWeatherText = "";
-let lastRoofText = "";
+let lastWeatherId = "";
 
 function afterDraw(cb) {
   const gl = renderer.getContext();
@@ -309,7 +315,6 @@ function tick() {
   const elapsed = clock.elapsedTime;
 
   env.update(dt, elapsed, renderer, camera.position, campus);
-  campus.update(dt, elapsed, env.sim);
 
   // Camera-relative movement input
   const fwdInput =
@@ -360,6 +365,13 @@ function tick() {
     }
   }
 
+  campus.update(dt, elapsed, env.sim, {
+    x: player.group.position.x,
+    z: player.group.position.z,
+    moving,
+    sprinting,
+    onGround,
+  });
   player.update(dt, elapsed, moving, sprinting, 0.04);
 
   // Camera placement
@@ -410,16 +422,15 @@ function tick() {
       statusTimeEl.textContent = timeText;
     }
 
-    const weatherText = env.sim.weather.name;
+    const weatherText = env.sim.weather.shortName || env.sim.weather.name;
+    const weatherId = env.sim.weather.id;
     if (statusWeatherEl && weatherText !== lastWeatherText) {
       lastWeatherText = weatherText;
       statusWeatherEl.textContent = weatherText;
     }
-
-    const roofText = `Roof: ${campus.roofState.status}`;
-    if (statusRoofEl && roofText !== lastRoofText) {
-      lastRoofText = roofText;
-      statusRoofEl.textContent = roofText;
+    if (statusWeatherIconEl && weatherId !== lastWeatherId) {
+      lastWeatherId = weatherId;
+      statusWeatherIconEl.setAttribute("data-weather", weatherId);
     }
   }
 
@@ -557,5 +568,6 @@ window.setTimeout(() => loadingEl?.classList.add("done"), 450);
 window.addEventListener("pagehide", () => {
   window.cancelAnimationFrame(frameId);
   window.clearTimeout(frameId);
+  weatherAudio.dispose();
   renderer.dispose();
 });

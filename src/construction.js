@@ -270,6 +270,10 @@ function createRetractableRoofPreview(parent, cx, cz, steelMat, goldMat, concret
       } else {
         roofState.status = "OPEN";
       }
+    } else if (roofState.progress > 0 && roofState.progress < 1) {
+      roofState.status = "CLOSING";
+      roofState.progress = Math.min(1, roofState.progress + step);
+      if (roofState.progress >= 1) roofState.status = "CLOSED";
     }
 
     // Smooth ease-in-out curve for architectural motion
@@ -474,8 +478,15 @@ export function buildConstructionZone(parent, zone, { maxAniso = 4, isSoftwareGl
   rTrim.position.y = 3.2; office.add(rTrim);
   const door = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.2, 0.1), darkSteelMat);
   door.position.set(-3.4, 1.28, 1.72); office.add(door);
+  const pressRoomWinMat = new THREE.MeshStandardMaterial({
+    color: "#223344",
+    emissive: new THREE.Color("#ffd89a"),
+    emissiveIntensity: 0.08,
+    roughness: 0.14,
+    metalness: 0.55,
+  });
   for (const wx of [0.2, 3.2]) {
-    const win = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.25, 0.08), glassMat);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.25, 0.08), pressRoomWinMat);
     win.position.set(wx, 1.85, 1.72); office.add(win);
   }
   const awning = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.08, 1.2), yellowMat);
@@ -558,6 +569,7 @@ export function buildConstructionZone(parent, zone, { maxAniso = 4, isSoftwareGl
     craneBeaconMat,
     siteFloodMats,
     siteFloodLight,
+    pressRoomWinMat,
     wettableMats: [lateriteMat, concreteMat],
     roofState: roof.state,
     blockedAt,

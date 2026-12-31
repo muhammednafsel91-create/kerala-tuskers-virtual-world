@@ -196,7 +196,10 @@ function createRainSystem(scene, isMobile) {
   };
 }
 
-export function createLightingAndWeather(scene, { isSoftwareGl = false, isMobile = false } = {}) {
+export function createLightingAndWeather(
+  scene,
+  { isSoftwareGl = false, isMobile = false, weatherAudio = null } = {},
+) {
   const skyDome = createSkyDome();
   scene.add(skyDome);
 
@@ -254,10 +257,12 @@ export function createLightingAndWeather(scene, { isSoftwareGl = false, isMobile
     currentCloudOpacity: 0.42,
     currentCloudDarkness: 1.0,
     currentWind: 0.75,
+    gustWind: 0.75,
     currentRain: 0.0,
     currentWetness: 0.0,
     currentFogMult: 1.0,
     currentSunMult: 1.0,
+    skyHorizonColor: new THREE.Color("#d9edf8"),
     lightningFlash: 0.0,
     nextLightningTimer: 10 + Math.random() * 14,
   };
@@ -315,25 +320,39 @@ export function createLightingAndWeather(scene, { isSoftwareGl = false, isMobile
       sim.drySeconds += scaledDt;
     }
 
-    // Smoothly blend weather parameters
-    const wk = 1 - Math.exp(-0.45 * Math.max(dt, 0.01));
+    // Smoothly blend weather parameters; wetness increases faster during rain and dries gradually after
+    const wk = 1 - Math.exp(-0.55 * Math.max(dt, 0.01));
     sim.currentCloudOpacity = THREE.MathUtils.lerp(sim.currentCloudOpacity, sim.weather.cloudOpacity, wk);
     sim.currentCloudDarkness = THREE.MathUtils.lerp(sim.currentCloudDarkness, sim.weather.cloudDarkness, wk);
     sim.currentWind = THREE.MathUtils.lerp(sim.currentWind, sim.weather.windStrength, wk);
     sim.currentRain = THREE.MathUtils.lerp(sim.currentRain, sim.weather.rainIntensity, wk);
-    sim.currentWetness = THREE.MathUtils.lerp(sim.currentWetness, sim.weather.wetness, wk);
     sim.currentFogMult = THREE.MathUtils.lerp(sim.currentFogMult, sim.weather.fogMult, wk);
     sim.currentSunMult = THREE.MathUtils.lerp(sim.currentSunMult, sim.weather.sunMult, wk);
 
-    // Occasional soft lightning flash during Heavy Monsoon Rain
+    // Organic gusting wind layered over baseline weather wind strength
+    const gustWave =
+      1.0 +
+      Math.sin(elapsed * 0.43) * 0.28 +
+      Math.sin(elapsed * 1.13 + 0.9) * 0.16 +
+      Math.sin(elapsed * 2.17 + 1.8) * 0.08;
+    sim.gustWind = Math.max(0.35, sim.currentWind * gustWave);
+
+    // Realistic wetness accumulation & gradual drying once rain stops
+    const wetRate = sim.weather.wetness > sim.currentWetness ? 0.18 : 0.042;
+    const wetK = 1 - Math.exp(-wetRate * Math.max(dt, 0.01));
+    sim.currentWetness = THREE.MathUtils.lerp(sim.currentWetness, sim.weather.wetness, wetK);
+
+    // Occasional lightning flash with 1.5–3.0s delayed thunder during Heavy Monsoon Rain
     if (sim.weather.lightning) {
       sim.nextLightningTimer -= dt;
       if (sim.nextLightningTimer <= 0) {
-        sim.lightningFlash = 0.85;
-        sim.nextLightningTimer = 9 + Math.random() * 14;
+        sim.lightningFlash = 0.92;
+        const delaySec = 1.5 + Math.random() * 1.5;
+        weatherAudio?.scheduleThunder(delaySec, 0.9);
+        sim.nextLightningTimer = 9 + Math.random() * 15;
       }
     }
-    sim.lightningFlash = Math.max(0, sim.lightningFlash - dt * 2.8);
+    sim.lightningFlash = Math.max(0, sim.lightningFlash - dt * 2.6);
 
     // Solar arc from 06:00 (sunrise East) -> 12:00 (zenith) -> 18:00 (sunset West)
     const sunAngle = ((sim.hour - 6) / 12) * Math.PI;
@@ -359,6 +378,8 @@ export function createLightingAndWeather(scene, { isSoftwareGl = false, isMobile
     _mid.lerp(_overcast, stormTint * 0.62 * dayFactor);
     _hor.lerp(_overcast, stormTint * 0.5 * dayFactor);
 
+    sim.skyHorizonColor.copy(_hor);
+
     _sunCol.copy(_moon).lerp(_sunDay, dayFactor).lerp(_sunWarm, goldenFactor * 0.8);
     _cloudCol.copy(_cloudDark).lerp(_cloudLight, sim.currentCloudDarkness * (0.3 + 0.7 * dayFactor));
     if (goldenFactor > 0.2) _cloudCol.lerp(_sunWarm, goldenFactor * 0.35);
@@ -374,17 +395,17 @@ export function createLightingAndWeather(scene, { isSoftwareGl = false, isMobile
     u.uStarOpacity.value = (1 - dayFactor) * (1 - sim.currentCloudOpacity * 0.85);
     u.uCloudColor.value.copy(_cloudCol);
     u.uCloudOpacity.value = sim.currentCloudOpacity;
-    u.uFlash.value = sim.lightningFlash * 0.65;
+    u.uFlash.value = sim.lightningFlash * 0.68;
 
     // Lights & exposure
     keyLight.position.copy(_sunDir).multiplyScalar(175);
     keyLight.color.copy(_sunCol);
     keyLight.intensity =
-      (THREE.MathUtils.lerp(0.85, 2.95, dayFactor) * sim.currentSunMult) + sim.lightningFlash * 3.0;
+      (THREE.MathUtils.lerp(0.85, 2.95, dayFactor) * sim.currentSunMult) + sim.lightningFlash * 3.2;
 
     hemi.color.copy(_hemiNight).lerp(_hemiDay, dayFactor);
     hemi.groundColor.copy(_hemiGroundNight).lerp(_hemiGroundDay, dayFactor);
-    hemi.intensity = THREE.MathUtils.lerp(0.55, 1.15, dayFactor) + sim.lightningFlash * 1.4;
+    hemi.intensity = THREE.MathUtils.lerp(0.55, 1.15, dayFactor) + sim.lightningFlash * 1.5;
 
     rimLight.intensity = THREE.MathUtils.lerp(0.52, 0.35, dayFactor);
 
@@ -396,13 +417,17 @@ export function createLightingAndWeather(scene, { isSoftwareGl = false, isMobile
       scene.environmentIntensity = THREE.MathUtils.lerp(0.32, 0.82, dayFactor);
     }
 
-    // Auto lights schedule: ON at 18:15 (18.25) and OFF at 06:00 (6.0)
-    sim.lampsOn = sim.hour >= KTFC_CONFIG.LAMP_ON_HOUR || sim.hour < KTFC_CONFIG.LAMP_OFF_HOUR;
+    // Auto lights schedule: ON at dusk (18:15), night (<06:00), OR when storm clouds darken the sky
+    const stormDark = sim.currentCloudDarkness < 0.62;
+    sim.lampsOn =
+      sim.hour >= KTFC_CONFIG.LAMP_ON_HOUR ||
+      sim.hour < KTFC_CONFIG.LAMP_OFF_HOUR ||
+      stormDark;
     const targetLampGlow = sim.lampsOn ? 3.5 : 0.12;
     const targetFloodPower = sim.lampsOn ? 1.0 : 0.0;
 
     if (campusRefs) {
-      const lk = 1 - Math.exp(-3.5 * dt);
+      const lk = 1 - Math.exp(-3.2 * dt);
       if (campusRefs.lampBulbMat) {
         campusRefs.lampBulbMat.emissiveIntensity = THREE.MathUtils.lerp(
           campusRefs.lampBulbMat.emissiveIntensity,
@@ -422,20 +447,28 @@ export function createLightingAndWeather(scene, { isSoftwareGl = false, isMobile
           lk,
         );
       }
+      if (campusRefs.pressRoomWinMat) {
+        campusRefs.pressRoomWinMat.emissiveIntensity = THREE.MathUtils.lerp(
+          campusRefs.pressRoomWinMat.emissiveIntensity,
+          sim.lampsOn ? 2.4 : 0.08,
+          lk,
+        );
+      }
       if (campusRefs.craneBeaconMat) {
         const pulse = Math.sin(elapsed * 4.2) > 0 ? 1.0 : 0.25;
         campusRefs.craneBeaconMat.emissiveIntensity = (sim.lampsOn ? 3.6 : 0.9) * pulse;
       }
-      // Subtle ground/road wetness sheen during rain
+      // Realistic wet-surface reflections that dry gradually after rain stops
       if (campusRefs.wettableMats) {
         for (const m of campusRefs.wettableMats) {
-          m.roughness = THREE.MathUtils.lerp(m.userData.dryRoughness ?? 0.88, 0.28, sim.currentWetness);
+          m.roughness = THREE.MathUtils.lerp(m.userData.dryRoughness ?? 0.88, 0.22, sim.currentWetness);
         }
       }
     }
 
-    // Update BufferGeometry rain streaks around camera
-    rain.update(dt, cameraPos, sim.currentRain, sim.currentWind);
+    // Update slanted 3D BufferGeometry rain streaks & ambient audio
+    rain.update(dt, cameraPos, sim.currentRain, sim.gustWind);
+    weatherAudio?.update(sim.currentRain, sim.gustWind);
   };
 
   return {

@@ -12,6 +12,7 @@ import {
   createSignboardTexture,
 } from "./textures.js";
 import { buildConstructionZone, buildSignboard } from "./construction.js";
+import { buildRainAndDrainage } from "./rainfx.js";
 
 function createRng(seed = 5055) {
   let s = seed % 2147483647;
@@ -133,9 +134,12 @@ function isInsideClearZone(x, z, margin = 4.5) {
       return true;
     }
   }
-  // Keep Main Gate plaza & signboard areas completely free of trees
+  // Keep Main Gate plaza, signboard, drainage gutter & rainwater pond free of trees
   if (Math.abs(x) < 22 && z > 120) return true;
   if (Math.hypot(x - 15, z - 38.5) < 9) return true;
+  if (x >= 62 && x <= 102 && z >= 72 && z <= 100) return true;
+  if (x >= 4 && x <= 86 && z >= 52 && z <= 58) return true;
+  if (x >= 79 && x <= 85 && z >= 52 && z <= 78) return true;
   return false;
 }
 
@@ -433,6 +437,9 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   rtSign.rotation.y = Math.PI / 2;
   root.add(rtSign);
 
+  // 9b. Automatic Rain Physics, Puddles, Ripples, Gutter Drainage & Retention Pond
+  const rainfx = buildRainAndDrainage(root, { concreteMat, isSoftwareGl });
+
   // 10. Kerala Coconut Palms & Leafy Tropical Trees (ZERO pine cones, ZERO trees inside plots/roads!)
   const rng = createRng(7421);
   const palmPositions = [];
@@ -550,6 +557,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
 
   const blockedAt = (x, z) => {
     if (construction.blockedAt(x, z)) return true;
+    if (rainfx.blockedAt(x, z)) return true;
     for (const o of obstacles) {
       const dx = x - o.x, dz = z - o.z, min = o.r + 0.48;
       if (dx * dx + dz * dz < min * min) return true;
@@ -557,10 +565,11 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     return false;
   };
 
-  const update = (dt, elapsed, sim) => {
+  const update = (dt, elapsed, sim, playerState) => {
     swayUniforms.uTime.value = elapsed;
-    swayUniforms.uWind.value = sim.currentWind;
+    swayUniforms.uWind.value = sim.gustWind ?? sim.currentWind;
     construction.update(dt, elapsed, sim.weather.isRain, sim.drySeconds);
+    rainfx.update(dt, elapsed, sim, playerState);
   };
 
   return {
@@ -569,6 +578,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     craneBeaconMat: construction.craneBeaconMat,
     siteFloodMats: construction.siteFloodMats,
     siteFloodLight: construction.siteFloodLight,
+    pressRoomWinMat: construction.pressRoomWinMat,
     wettableMats,
     roofState: construction.roofState,
     blockedAt,

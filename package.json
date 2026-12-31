@@ -7,8 +7,8 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check main.js && node --check src/config.js && node --check src/textures.js && node --check src/environment.js && node --check src/construction.js && node --check src/campus.js && node --check src/player.js",
-    "lint": "node --check server.js && node --check main.js && node --check src/config.js && node --check src/textures.js && node --check src/environment.js && node --check src/construction.js && node --check src/campus.js && node --check src/player.js"
+    "build": "node --check server.js && node --check main.js && node --check src/config.js && node --check src/audio.js && node --check src/rainfx.js && node --check src/textures.js && node --check src/environment.js && node --check src/construction.js && node --check src/campus.js && node --check src/player.js",
+    "lint": "node --check server.js && node --check main.js && node --check src/config.js && node --check src/audio.js && node --check src/rainfx.js && node --check src/textures.js && node --check src/environment.js && node --check src/construction.js && node --check src/campus.js && node --check src/player.js"
   },
   "engines": {
     "node": ">=18"

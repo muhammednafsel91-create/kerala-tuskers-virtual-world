@@ -90,6 +90,7 @@ export const WEATHER_STATES = [
   {
     id: "clear",
     name: "Clear Sunny",
+    shortName: "Clear",
     weight: 30,
     isRain: false,
     cloudOpacity: 0.42,
@@ -104,6 +105,7 @@ export const WEATHER_STATES = [
   {
     id: "partly_cloudy",
     name: "Partly Cloudy",
+    shortName: "Cloudy",
     weight: 28,
     isRain: false,
     cloudOpacity: 0.72,
@@ -118,6 +120,7 @@ export const WEATHER_STATES = [
   {
     id: "overcast",
     name: "Overcast & Windy",
+    shortName: "Windy",
     weight: 18,
     isRain: false,
     cloudOpacity: 0.94,
@@ -132,6 +135,7 @@ export const WEATHER_STATES = [
   {
     id: "drizzle",
     name: "Light Drizzle",
+    shortName: "Drizzle",
     weight: 14,
     isRain: true,
     cloudOpacity: 0.95,
@@ -146,6 +150,7 @@ export const WEATHER_STATES = [
   {
     id: "monsoon",
     name: "Heavy Monsoon Rain",
+    shortName: "Monsoon",
     weight: 10,
     isRain: true,
     cloudOpacity: 0.98,
