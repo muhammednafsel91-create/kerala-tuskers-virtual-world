@@ -54,3 +54,21 @@ body.playing .hud{opacity:.7}
 @media (orientation:portrait) and (max-width:700px){
  .right-controls{width:44vw;height:132px}
 }
+
+/* Touch-first landscape controls: remain visible on wide phones too. */
+.camera-button{width:48px;height:48px;font-size:8px;margin-bottom:8px}
+@media (pointer:coarse) and (max-height:700px){
+  .mobile-controls{display:flex}
+}
+@media (pointer:coarse) and (orientation:landscape){
+  .mobile-controls{display:flex}
+  .right-controls{width:min(43vw,340px)}
+  .action-buttons{gap:9px}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:520px){
+  .mobile-controls{bottom:calc(22px + env(safe-area-inset-bottom));padding:0 20px}
+  .right-controls{height:112px}
+  .jump-button{width:62px;height:62px}
+  .sprint-button{width:50px;height:50px}
+  .camera-button{width:43px;height:43px}
+}
