@@ -63,6 +63,9 @@
   <button id="gps-clear" class="gps-clear" type="button" aria-label="Clear GPS waypoint">×</button>
 </div>
 
+<div id="toast-banner" class="toast-banner" role="status" aria-live="polite" hidden></div>
+<button id="skip-flyover-btn" class="skip-flyover-btn" type="button" hidden>SKIP ▸</button>
+
 <main>
   <section class="intro" id="welcome-screen">
     <p class="eyebrow">A WORLD BUILT TOGETHER</p>
@@ -83,10 +86,22 @@
       <div class="stick-base"><div class="stick-knob" id="stick-knob"></div></div>
       <span>MOVE</span>
     </div>
-    <div class="action-buttons">
-      <button id="sprint-button" class="action-button sprint-button">SPRINT</button>
-      <button id="jump-button" class="action-button jump-button">JUMP</button>
-      <button id="camera-button" class="action-button camera-button" aria-label="Change camera angle">FOLLOW</button>
+    <div class="right-controls-wrap">
+      <div id="emote-tray" class="emote-tray" hidden role="group" aria-label="Club emotes">
+        <button class="emote-chip" type="button" data-emote="wave">WAVE</button>
+        <button class="emote-chip" type="button" data-emote="clap">CLAP</button>
+        <button class="emote-chip" type="button" data-emote="celebrate">CELEBRATE</button>
+      </div>
+      <div class="mini-toggles">
+        <button id="run-toggle-btn" class="mini-pill-btn" type="button" aria-pressed="false" title="Toggle Run speed">RUN</button>
+        <button id="auto-walk-btn" class="mini-pill-btn" type="button" aria-pressed="false" title="Toggle Auto-Walk">AUTO</button>
+        <button id="emote-toggle-btn" class="mini-pill-btn" type="button" aria-expanded="false" title="Club Emotes">EMOTE</button>
+      </div>
+      <div class="action-buttons">
+        <button id="sprint-button" class="action-button sprint-button">SPRINT</button>
+        <button id="jump-button" class="action-button jump-button">JUMP</button>
+        <button id="camera-button" class="action-button camera-button" aria-label="Change camera angle">FOLLOW</button>
+      </div>
     </div>
   </div>
 
@@ -101,35 +116,76 @@
 <div class="modal hidden" id="help-modal">
   <div class="modal-card">
     <button class="close" id="close-help" type="button" aria-label="Close settings">×</button>
-    <p class="eyebrow">CONTROLS &amp; SETTINGS</p>
-    <h2>Explore the campus</h2>
-    <div class="settings-panel">
-      <div class="setting-row">
-        <span class="setting-label">Graphics</span>
-        <div class="seg-toggle" role="group" aria-label="Graphics quality">
-          <button id="gfx-high" class="seg-btn active" type="button">HIGH</button>
-          <button id="gfx-low" class="seg-btn" type="button">LOW</button>
+    <p class="eyebrow">KTFC MENU</p>
+    <div class="modal-tabs" role="tablist">
+      <button id="tab-controls" class="modal-tab active" type="button" role="tab" aria-selected="true">CONTROLS</button>
+      <button id="tab-fancard" class="modal-tab" type="button" role="tab" aria-selected="false">FAN CARD</button>
+    </div>
+
+    <div id="panel-controls" class="modal-panel">
+      <h2>Explore the campus</h2>
+      <div class="settings-panel">
+        <div class="setting-row">
+          <span class="setting-label">Graphics</span>
+          <div class="seg-toggle" role="group" aria-label="Graphics quality">
+            <button id="gfx-high" class="seg-btn active" type="button">HIGH</button>
+            <button id="gfx-low" class="seg-btn" type="button">LOW</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">Camera Speed</span>
+          <div class="slider-wrap">
+            <input id="cam-speed-slider" type="range" min="0.5" max="2.0" step="0.1" value="1.0" aria-label="Camera orbit speed">
+            <strong id="cam-speed-val">1.0x</strong>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">Stuck somewhere?</span>
+          <button id="reset-spawn-btn" class="reset-spawn-btn" type="button">Reset to Main Gate</button>
         </div>
       </div>
-      <div class="setting-row">
-        <span class="setting-label">Camera Speed</span>
-        <div class="slider-wrap">
-          <input id="cam-speed-slider" type="range" min="0.5" max="2.0" step="0.1" value="1.0" aria-label="Camera orbit speed">
-          <strong id="cam-speed-val">1.0x</strong>
-        </div>
+      <p><b>MOVE joystick / W A S D</b> — Walk relative to camera view</p>
+      <p><b>Swipe anywhere on screen</b> — Rotate camera &amp; turn character</p>
+      <p><b>RUN · AUTO · EMOTE</b> — Speed toggle, hands-free walk &amp; club gestures</p>
+      <p><b>Pinch / Scroll</b> — Zoom in and out</p>
+      <p><b>CAM button (or C)</b> — Cycle Follow, Close &amp; Aerial cams</p>
+      <p><b>SPRINT / Shift · JUMP / Space</b> — Run faster and jump</p>
+      <p class="muted">Progress auto-saves every 5 seconds. Time, Kerala monsoon weather, drainage, lighting, and retractable roof run automatically in real time.</p>
+    </div>
+
+    <div id="panel-fancard" class="modal-panel" hidden>
+      <h2>Founding Fan Card</h2>
+      <div class="fancard-inputs">
+        <label class="fc-field">
+          <span>Your Name</span>
+          <input id="fancard-name-input" type="text" maxlength="20" placeholder="Enter fan name" autocomplete="off">
+        </label>
+        <label class="fc-field fc-num">
+          <span>Jersey #</span>
+          <input id="fancard-num-input" type="number" min="1" max="99" placeholder="10">
+        </label>
       </div>
-      <div class="setting-row">
-        <span class="setting-label">Stuck somewhere?</span>
-        <button id="reset-spawn-btn" class="reset-spawn-btn" type="button">Reset to Main Gate</button>
+      <div id="founding-fan-card" class="founding-fan-card">
+        <div class="fc-top">
+          <span class="fc-crest">KT</span>
+          <div class="fc-brand">
+            <strong>KERALA TUSKERS FC</strong>
+            <small>FOUNDING FAN PASS</small>
+          </div>
+          <span class="fc-jersey" id="fc-display-num">#10</span>
+        </div>
+        <div class="fc-body">
+          <span class="fc-label">SUPPORTER</span>
+          <strong class="fc-name" id="fc-display-name">TUSKERS FAN</strong>
+        </div>
+        <div class="fc-stats">
+          <div><span>DAY</span><strong id="fc-stat-day">DAY 1</strong></div>
+          <div><span>WEATHER</span><strong id="fc-stat-weather">Clear</strong></div>
+          <div><span>DISTRICT</span><strong id="fc-stat-zone">MAIN GATE</strong></div>
+        </div>
+        <div class="fc-foot">MASTER PLAN v2 · 640M × 540M · SCREENSHOT READY</div>
       </div>
     </div>
-    <p><b>MOVE joystick / W A S D</b> — Walk relative to camera view</p>
-    <p><b>Swipe anywhere on screen</b> — Rotate camera &amp; turn character</p>
-    <p><b>Pinch / Scroll</b> — Zoom in and out</p>
-    <p><b>CAM button (or C)</b> — Cycle Follow, Close &amp; Aerial cams</p>
-    <p><b>SPRINT / Shift · JUMP / Space</b> — Run faster and jump</p>
-    <p><b>Eye icon · Speaker icon</b> — Clean screenshot mode &amp; ambient rain audio</p>
-    <p class="muted">Progress auto-saves every 5 seconds. Time, Kerala monsoon weather, drainage, lighting, and retractable roof run automatically in real time.</p>
   </div>
 </div>
 

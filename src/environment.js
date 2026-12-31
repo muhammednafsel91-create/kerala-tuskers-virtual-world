@@ -407,20 +407,22 @@ export function createLightingAndWeather(
 
     hemi.color.copy(_hemiNight).lerp(_hemiDay, dayFactor);
     hemi.groundColor.copy(_hemiGroundNight).lerp(_hemiGroundDay, dayFactor);
-    hemi.intensity = THREE.MathUtils.lerp(0.55, 1.15, dayFactor) + sim.lightningFlash * 1.5;
+    const mobileLift = isMobile ? 0.1 : 0.0;
+    hemi.intensity = THREE.MathUtils.lerp(0.74, 1.24, dayFactor) + mobileLift + sim.lightningFlash * 1.5;
 
     const isLow = qualityPreset === "low";
-    rimLight.intensity = THREE.MathUtils.lerp(0.52, 0.35, dayFactor) * (isLow ? 0.55 : 1.0);
+    rimLight.intensity = THREE.MathUtils.lerp(0.62, 0.42, dayFactor) * (isLow ? 0.6 : 1.0);
 
     scene.fog.color.copy(_hor);
     scene.fog.density =
-      THREE.MathUtils.lerp(0.0020, 0.00125, dayFactor) *
+      THREE.MathUtils.lerp(0.00178, 0.00118, dayFactor) *
       sim.currentFogMult *
-      (isLow ? 1.38 : 1.0);
-    renderer.toneMappingExposure = THREE.MathUtils.lerp(1.18, 1.06, dayFactor);
+      (isLow ? 1.32 : 1.0);
+    // Auto Bright & Clear Mobile Display: crisp sunlit day & legible moody night (never pitch black!)
+    renderer.toneMappingExposure = THREE.MathUtils.lerp(1.30, 1.18, dayFactor) + (isMobile ? 0.05 : 0.0);
 
     if (scene.environment && "environmentIntensity" in scene) {
-      scene.environmentIntensity = THREE.MathUtils.lerp(0.32, 0.82, dayFactor);
+      scene.environmentIntensity = THREE.MathUtils.lerp(0.46, 0.92, dayFactor);
     }
 
     // Auto lights schedule: ON at dusk (18:15), night (<06:00), OR when storm clouds darken the sky
@@ -429,7 +431,7 @@ export function createLightingAndWeather(
       sim.hour >= KTFC_CONFIG.LAMP_ON_HOUR ||
       sim.hour < KTFC_CONFIG.LAMP_OFF_HOUR ||
       stormDark;
-    const targetLampGlow = sim.lampsOn ? 3.5 : 0.12;
+    const targetLampGlow = sim.lampsOn ? 3.8 : 0.12;
     const targetFloodPower = sim.lampsOn ? 1.0 : 0.0;
 
     if (campusRefs) {
@@ -441,6 +443,28 @@ export function createLightingAndWeather(
           lk,
         );
       }
+      if (campusRefs.lampPoolMat) {
+        campusRefs.lampPoolMat.opacity = THREE.MathUtils.lerp(
+          campusRefs.lampPoolMat.opacity,
+          sim.lampsOn ? (isLow ? 0.34 : 0.46) : 0.0,
+          lk,
+        );
+      }
+      if (campusRefs.signEmissiveMats) {
+        for (const sm of campusRefs.signEmissiveMats) {
+          sm.emissiveIntensity = THREE.MathUtils.lerp(
+            sm.emissiveIntensity,
+            sim.lampsOn ? 0.95 : 0.08,
+            lk,
+          );
+        }
+      }
+      if (campusRefs.securityNightLights) {
+        for (const sl of campusRefs.securityNightLights) {
+          const goal = sim.lampsOn && !isLow ? (sl.userData.baseIntensity ?? 22) : 0;
+          sl.intensity = THREE.MathUtils.lerp(sl.intensity, goal, lk);
+        }
+      }
       if (campusRefs.siteFloodMats) {
         for (const m of campusRefs.siteFloodMats) {
           m.emissiveIntensity = THREE.MathUtils.lerp(m.emissiveIntensity, sim.lampsOn ? 3.2 : 0.14, lk);
@@ -449,7 +473,7 @@ export function createLightingAndWeather(
       if (campusRefs.siteFloodLight) {
         campusRefs.siteFloodLight.intensity = THREE.MathUtils.lerp(
           campusRefs.siteFloodLight.intensity,
-          targetFloodPower * (isLow ? 450 : 900),
+          targetFloodPower * (isLow ? 420 : 900),
           lk,
         );
       }
@@ -467,14 +491,26 @@ export function createLightingAndWeather(
       // Realistic wet-surface reflections that dry gradually after rain stops
       if (campusRefs.wettableMats) {
         for (const m of campusRefs.wettableMats) {
-          m.roughness = THREE.MathUtils.lerp(m.userData.dryRoughness ?? 0.88, 0.22, sim.currentWetness);
+          m.roughness = THREE.MathUtils.lerp(m.userData.dryRoughness ?? 0.88, 0.2, sim.currentWetness);
+        }
+      }
+      // Extra glossy wet asphalt sheen reflecting streetlights & headlights during/after rain
+      if (campusRefs.wettableRoadMats) {
+        for (const rm of campusRefs.wettableRoadMats) {
+          rm.roughness = THREE.MathUtils.lerp(rm.userData.dryRoughness ?? 0.86, 0.14, sim.currentWetness);
+          rm.envMapIntensity = THREE.MathUtils.lerp(0.95, 1.9, sim.currentWetness);
         }
       }
     }
 
-    // Update slanted 3D BufferGeometry rain streaks & ambient audio
+    // Update slanted 3D BufferGeometry rain streaks & distance-based ambient audio
     rain.update(dt, cameraPos, sim.currentRain, sim.gustWind, isLow ? 0.35 : 1.0);
-    weatherAudio?.update(sim.currentRain, sim.gustWind);
+    const distToPlaza = Math.hypot(cameraPos.x - 0, cameraPos.z - 95);
+    weatherAudio?.update(sim.currentRain, sim.gustWind, {
+      hour: sim.hour,
+      distToPlaza,
+      partyActive: Boolean(campusRefs?.isPartyActive?.()),
+    });
   };
 
   const setQuality = (preset) => {

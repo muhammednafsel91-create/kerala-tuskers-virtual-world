@@ -113,6 +113,64 @@ export function createCollisionWorld() {
     return { x: px, z: pz, hit };
   }
 
+  /**
+   * Smooth wall-slide move: resolves full move and, on contact, projects the
+   * remaining displacement along the contact tangent (with axis-slide fallback)
+   * so players glide effortlessly along walls, fences, and poles.
+   */
+  function slideMove(oldX, oldZ, desiredX, desiredZ, radius = 0.42, ignorePos = null) {
+    const full = resolveCircle(desiredX, desiredZ, radius, ignorePos);
+    if (!full.hit) return full;
+
+    const mvX = desiredX - oldX;
+    const mvZ = desiredZ - oldZ;
+    const mvLen = Math.hypot(mvX, mvZ);
+    if (mvLen < 0.0001) return full;
+
+    // 1. Try projecting motion onto the surface tangent derived from push-out normal
+    const pushX = full.x - desiredX;
+    const pushZ = full.z - desiredZ;
+    const pushLen = Math.hypot(pushX, pushZ);
+    let bestX = full.x;
+    let bestZ = full.z;
+    let bestProg = (bestX - oldX) * (mvX / mvLen) + (bestZ - oldZ) * (mvZ / mvLen);
+
+    if (pushLen > 0.0001) {
+      const nx = pushX / pushLen;
+      const nz = pushZ / pushLen;
+      const dot = mvX * nx + mvZ * nz;
+      if (dot < 0) {
+        const tx = mvX - nx * dot;
+        const tz = mvZ - nz * dot;
+        const tang = resolveCircle(oldX + tx, oldZ + tz, radius, ignorePos);
+        const prog = (tang.x - oldX) * (mvX / mvLen) + (tang.z - oldZ) * (mvZ / mvLen);
+        if (prog > bestProg + 0.0005) {
+          bestX = tang.x;
+          bestZ = tang.z;
+          bestProg = prog;
+        }
+      }
+    }
+
+    // 2. Axis-aligned slide fallback for sharp rectangular corners
+    const tryX = resolveCircle(desiredX, oldZ, radius, ignorePos);
+    const progX = (tryX.x - oldX) * (mvX / mvLen) + (tryX.z - oldZ) * (mvZ / mvLen);
+    if (progX > bestProg + 0.0005) {
+      bestX = tryX.x;
+      bestZ = tryX.z;
+      bestProg = progX;
+    }
+
+    const tryZ = resolveCircle(oldX, desiredZ, radius, ignorePos);
+    const progZ = (tryZ.x - oldX) * (mvX / mvLen) + (tryZ.z - oldZ) * (mvZ / mvLen);
+    if (progZ > bestProg + 0.0005) {
+      bestX = tryZ.x;
+      bestZ = tryZ.z;
+    }
+
+    return { x: bestX, z: bestZ, hit: true };
+  }
+
   function blockedAt(x, z, radius = 0.42) {
     return resolveCircle(x, z, radius).hit;
   }
@@ -123,6 +181,7 @@ export function createCollisionWorld() {
     addCircle,
     addDynamicCircle,
     resolveCircle,
+    slideMove,
     blockedAt,
     counts: () => ({
       boxes: boxes.length,

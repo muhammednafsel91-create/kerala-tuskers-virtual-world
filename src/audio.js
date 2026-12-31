@@ -1,8 +1,10 @@
 /**
  * Procedural Web Audio ambience for Kerala Tuskers FC campus:
  * - Soft continuous rain hiss scaled smoothly by rain intensity
- * - Subtle gusting wind bed during overcast/monsoon weather
+ * - Subtle gusting wind & soft dry-daytime breeze bed
  * - Rolling delayed thunder triggered 1.5–3.0s after lightning flashes
+ * - Distance-based P02 Fan Plaza crowd murmur (louder during Fan Parties)
+ * - Subtle daytime birdsong chirps & nighttime cricket pulse
  * Zero external audio files (never causes 404s) and starts muted until tapped.
  */
 export function createWeatherAudio() {
@@ -10,10 +12,14 @@ export function createWeatherAudio() {
   let noiseBuffer = null;
   let rainGain = null;
   let windGain = null;
+  let crowdGain = null;
   let rainFilter = null;
   let windFilter = null;
+  let crowdFilter = null;
   let muted = true;
   let initialized = false;
+  let nextBirdTime = 0;
+  let nextCricketTime = 0;
   const pendingTimers = new Set();
 
   function ensureContext() {
@@ -53,7 +59,7 @@ export function createWeatherAudio() {
       rainGain.connect(ctx.destination);
       rainSrc.start();
 
-      // Wind loop
+      // Wind / breeze loop
       const windSrc = ctx.createBufferSource();
       windSrc.buffer = noiseBuffer;
       windSrc.loop = true;
@@ -67,6 +73,21 @@ export function createWeatherAudio() {
       windFilter.connect(windGain);
       windGain.connect(ctx.destination);
       windSrc.start();
+
+      // Fan Plaza distance-based crowd murmur loop
+      const crowdSrc = ctx.createBufferSource();
+      crowdSrc.buffer = noiseBuffer;
+      crowdSrc.loop = true;
+      crowdFilter = ctx.createBiquadFilter();
+      crowdFilter.type = "bandpass";
+      crowdFilter.frequency.value = 520;
+      crowdFilter.Q.value = 1.1;
+      crowdGain = ctx.createGain();
+      crowdGain.gain.value = 0;
+      crowdSrc.connect(crowdFilter);
+      crowdFilter.connect(crowdGain);
+      crowdGain.connect(ctx.destination);
+      crowdSrc.start();
 
       initialized = true;
       return true;
@@ -101,12 +122,62 @@ export function createWeatherAudio() {
     src.stop(now + 3.7);
   }
 
+  function playBirdChirp() {
+    if (muted || !ctx || ctx.state !== "running") return;
+    const now = ctx.currentTime;
+    const notes = 2 + Math.floor(Math.random() * 2);
+    const baseFreq = 2200 + Math.random() * 1100;
+    for (let i = 0; i < notes; i++) {
+      const t0 = now + i * (0.11 + Math.random() * 0.04);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(baseFreq, t0);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * (1.28 + Math.random() * 0.14), t0 + 0.06);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.94, t0 + 0.1);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(0.016, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.11);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.12);
+    }
+  }
+
+  function playCricketPulse() {
+    if (muted || !ctx || ctx.state !== "running") return;
+    const now = ctx.currentTime;
+    const freq = 3950 + Math.random() * 380;
+    for (let i = 0; i < 3; i++) {
+      const t0 = now + i * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, t0);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(0.0075, t0 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.042);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.05);
+    }
+  }
+
+  function silenceAll() {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    rainGain?.gain.setTargetAtTime(0, now, 0.12);
+    windGain?.gain.setTargetAtTime(0, now, 0.12);
+    crowdGain?.gain.setTargetAtTime(0, now, 0.15);
+  }
+
   return {
     get isMuted() {
       return muted;
     },
     unlock() {
-      // Safely initialize/resume AudioContext on user gesture; respects muted state gain
       if (!muted) {
         ensureContext();
       } else if (ctx && ctx.state === "suspended") {
@@ -115,13 +186,8 @@ export function createWeatherAudio() {
     },
     setMuted(nextMuted) {
       muted = Boolean(nextMuted);
-      if (!muted) {
-        ensureContext();
-      } else if (ctx && rainGain && windGain) {
-        const now = ctx.currentTime;
-        rainGain.gain.setTargetAtTime(0, now, 0.12);
-        windGain.gain.setTargetAtTime(0, now, 0.12);
-      }
+      if (!muted) ensureContext();
+      else silenceAll();
       return muted;
     },
     suspend() {
@@ -132,29 +198,51 @@ export function createWeatherAudio() {
     },
     toggleMute() {
       muted = !muted;
-      if (!muted) {
-        ensureContext();
-      } else if (ctx && rainGain && windGain) {
-        const now = ctx.currentTime;
-        rainGain.gain.setTargetAtTime(0, now, 0.12);
-        windGain.gain.setTargetAtTime(0, now, 0.12);
-      }
+      if (!muted) ensureContext();
+      else silenceAll();
       return muted;
     },
-    update(rainIntensity, windStrength) {
+    update(rainIntensity, windStrength, ambient = null) {
       if (!initialized || !ctx || !rainGain || !windGain) return;
       const now = ctx.currentTime;
-      if (muted) {
-        rainGain.gain.setTargetAtTime(0, now, 0.15);
-        windGain.gain.setTargetAtTime(0, now, 0.15);
+      if (muted || ctx.state !== "running") {
+        silenceAll();
         return;
       }
+      const isDry = rainIntensity < 0.12;
+      const hour = ambient?.hour ?? 10;
+      const isDay = hour >= 6.2 && hour <= 18.0;
+      const isNight = hour >= 18.6 || hour < 5.75;
+      const distPlaza = ambient?.distToPlaza ?? 120;
+      const partyActive = Boolean(ambient?.partyActive);
+
       const targetRain = Math.max(0, Math.min(0.24, rainIntensity * 0.22));
-      const targetWind = Math.max(0, Math.min(0.11, (windStrength - 0.8) * 0.042));
+      const breezeBase = isDry ? 0.018 : 0.0;
+      const targetWind = Math.max(breezeBase, Math.min(0.11, (windStrength - 0.72) * 0.042));
       rainGain.gain.setTargetAtTime(targetRain, now, 0.35);
       windGain.gain.setTargetAtTime(targetWind, now, 0.45);
       if (rainFilter) rainFilter.frequency.setTargetAtTime(950 + rainIntensity * 1200, now, 0.4);
-      if (windFilter) windFilter.frequency.setTargetAtTime(190 + windStrength * 75, now, 0.5);
+      if (windFilter) windFilter.frequency.setTargetAtTime(isDry ? 320 : 190 + windStrength * 75, now, 0.5);
+
+      // Distance-based crowd murmur fading smoothly in within ~85m of P02 Fan Plaza
+      if (crowdGain) {
+        const proximity = Math.max(0, Math.min(1, 1 - distPlaza / 85));
+        const weatherFade = Math.max(0.25, 1 - rainIntensity * 0.65);
+        const targetCrowd = proximity * proximity * (partyActive ? 0.095 : 0.032) * weatherFade;
+        crowdGain.gain.setTargetAtTime(targetCrowd, now, 0.45);
+        if (crowdFilter) crowdFilter.frequency.setTargetAtTime(partyActive ? 680 : 480, now, 0.5);
+      }
+
+      // Subtle birdsong during dry daytime
+      if (isDay && isDry && now >= nextBirdTime) {
+        playBirdChirp();
+        nextBirdTime = now + 4.5 + Math.random() * 6.5;
+      }
+      // Subtle crickets at night when rain isn't heavy
+      if (isNight && rainIntensity < 0.35 && now >= nextCricketTime) {
+        playCricketPulse();
+        nextCricketTime = now + 1.4 + Math.random() * 2.2;
+      }
     },
     scheduleThunder(delaySeconds, strength = 0.85) {
       const id = window.setTimeout(() => {

@@ -190,6 +190,37 @@ const statusWeatherIconEl = document.querySelector("#status-weather-icon");
 const statusRoofEl = document.querySelector("#status-roof");
 const audioToggleBtn = document.querySelector("#audio-toggle");
 const photoBtn = document.querySelector("#photo-button");
+const toastBannerEl = document.querySelector("#toast-banner");
+const skipFlyoverBtn = document.querySelector("#skip-flyover-btn");
+const runToggleBtn = document.querySelector("#run-toggle-btn");
+const autoWalkBtn = document.querySelector("#auto-walk-btn");
+const emoteToggleBtn = document.querySelector("#emote-toggle-btn");
+const emoteTrayEl = document.querySelector("#emote-tray");
+const emoteChips = Array.from(document.querySelectorAll(".emote-chip"));
+
+// Non-blocking top-center Toast Notifications (deduped & auto-fading after ~2.8s)
+let toastHideTimer = 0;
+let toastNoneTimer = 0;
+let lastToastText = "";
+let lastToastAt = 0;
+function showToast(msg, durationMs = 2800) {
+  if (!toastBannerEl || !msg) return;
+  const now = performance.now();
+  if (msg === lastToastText && now - lastToastAt < 6500) return;
+  lastToastText = msg;
+  lastToastAt = now;
+  window.clearTimeout(toastHideTimer);
+  window.clearTimeout(toastNoneTimer);
+  toastBannerEl.textContent = msg;
+  toastBannerEl.hidden = false;
+  requestAnimationFrame(() => toastBannerEl.classList.add("show"));
+  toastHideTimer = window.setTimeout(() => {
+    toastBannerEl.classList.remove("show");
+    toastNoneTimer = window.setTimeout(() => {
+      toastBannerEl.hidden = true;
+    }, 300);
+  }, durationMs);
+}
 
 // -----------------------------------------------------------------------------
 // Full-Screen Drag-to-Rotate + Two-Finger Pinch-to-Zoom (works anywhere on open canvas)
@@ -258,11 +289,32 @@ canvas.addEventListener(
 // -----------------------------------------------------------------------------
 const keys = new Set();
 let sprintHeld = false;
+let runToggled = false;
+let autoWalk = false;
+let activeEmote = null;
 let jumpVelocity = 0;
 let onGround = true;
 let touchForward = 0;
 let touchSide = 0;
 let stickId = null;
+
+function setRunToggle(next) {
+  runToggled = Boolean(next);
+  runToggleBtn?.classList.toggle("active", runToggled);
+  runToggleBtn?.setAttribute("aria-pressed", String(runToggled));
+}
+function setAutoWalk(next) {
+  autoWalk = Boolean(next);
+  autoWalkBtn?.classList.toggle("active", autoWalk);
+  autoWalkBtn?.setAttribute("aria-pressed", String(autoWalk));
+  if (autoWalk) setActiveEmote(null);
+}
+function setActiveEmote(next) {
+  activeEmote = next || null;
+  for (const chip of emoteChips) {
+    chip.classList.toggle("active", chip.dataset.emote === activeEmote);
+  }
+}
 
 function updateStick(e) {
   if (!stick || !knob) return;
@@ -285,6 +337,7 @@ stick?.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
   stickId = e.pointerId;
   stick.setPointerCapture?.(e.pointerId);
+  if (autoWalk) setAutoWalk(false);
   updateStick(e);
 });
 stick?.addEventListener("pointermove", (e) => {
@@ -333,6 +386,37 @@ const stopSprint = () => {
 sprintBtn?.addEventListener("pointerup", stopSprint);
 sprintBtn?.addEventListener("pointercancel", stopSprint);
 sprintBtn?.addEventListener("lostpointercapture", stopSprint);
+
+runToggleBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  setRunToggle(!runToggled);
+});
+autoWalkBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  setAutoWalk(!autoWalk);
+});
+emoteToggleBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (!emoteTrayEl) return;
+  const open = emoteTrayEl.hidden;
+  emoteTrayEl.hidden = !open;
+  emoteToggleBtn.classList.toggle("active", open);
+  emoteToggleBtn.setAttribute("aria-expanded", String(open));
+});
+for (const chip of emoteChips) {
+  chip.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const em = chip.dataset.emote || null;
+    if (activeEmote === em) setActiveEmote(null);
+    else {
+      if (autoWalk) setAutoWalk(false);
+      setActiveEmote(em);
+    }
+    if (emoteTrayEl) emoteTrayEl.hidden = true;
+    emoteToggleBtn?.classList.remove("active");
+    emoteToggleBtn?.setAttribute("aria-expanded", "false");
+  });
+}
 
 cameraBtn?.addEventListener("click", (e) => {
   e.stopPropagation();
@@ -460,6 +544,28 @@ let lastTimeText = "";
 let lastWeatherText = "";
 let lastWeatherId = "";
 let lastRoofText = "";
+let prevToastRain = null;
+let prevToastLamps = null;
+let prevToastParty = false;
+
+// 5-second one-time-per-session intro flyover state
+let flyoverActive = false;
+let flyoverElapsed = 0;
+const FLYOVER_DURATION = 5.0;
+const _flyStartPos = new THREE.Vector3(105, 76, 225);
+const _flyMidPos = new THREE.Vector3(24, 34, 145);
+const _flyEndPos = new THREE.Vector3();
+const _flyLookStart = new THREE.Vector3(0, 6, 40);
+const _flyLookEnd = new THREE.Vector3();
+
+function finishFlyover() {
+  flyoverActive = false;
+  if (skipFlyoverBtn) skipFlyoverBtn.hidden = true;
+}
+skipFlyoverBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  finishFlyover();
+});
 
 function afterDraw(cb) {
   const gl = renderer.getContext();
@@ -494,8 +600,8 @@ function tick() {
 
   env.update(dt, elapsed, renderer, camera.position, campus);
 
-  // Camera-relative movement input
-  const fwdInput =
+  // Camera-relative movement input (+ AUTO walk toggle)
+  const rawFwd =
     (keys.has("w") || keys.has("arrowup") ? 1 : 0) -
     (keys.has("s") || keys.has("arrowdown") ? 1 : 0) +
     touchForward;
@@ -503,27 +609,37 @@ function tick() {
     (keys.has("d") || keys.has("arrowright") ? 1 : 0) -
     (keys.has("a") || keys.has("arrowleft") ? 1 : 0) +
     touchSide;
+  if (Math.hypot(rawFwd, sideInput) > 0.14 && autoWalk) {
+    setAutoWalk(false);
+  }
+  const fwdInput = autoWalk ? 1 : rawFwd;
   const moving = Math.hypot(fwdInput, sideInput) > 0.08;
-  const sprinting = keys.has("shift") || sprintHeld;
+  const sprinting = keys.has("shift") || sprintHeld || runToggled;
+  if (moving && activeEmote) setActiveEmote(null);
 
-  if (moving) {
+  if (moving && !flyoverActive) {
     // Camera horizontal basis: forward = (-sin(yaw), 0, -cos(yaw)), right = (cos(yaw), 0, -sin(yaw))
     _forward.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
     _right.set(Math.cos(camYaw), 0, -Math.sin(camYaw));
     _move.set(0, 0, 0).addScaledVector(_forward, fwdInput).addScaledVector(_right, sideInput);
     if (_move.lengthSq() > 0.0001) _move.normalize();
 
-    const speed = sprinting ? 17.5 : 10.8;
-    const nx = THREE.MathUtils.clamp(player.group.position.x + _move.x * speed * dt, -314, 314);
-    const nz = THREE.MathUtils.clamp(player.group.position.z + _move.z * speed * dt, -284, 245);
+    const speed = sprinting ? 21.0 : 10.8;
+    const ox = player.group.position.x;
+    const oz = player.group.position.z;
+    const nx = THREE.MathUtils.clamp(ox + _move.x * speed * dt, -314, 314);
+    const nz = THREE.MathUtils.clamp(oz + _move.z * speed * dt, -284, 245);
 
-    const resolved = campus.resolvePlayerCollision(nx, nz, 0.42);
+    // Smooth wall-slide collision resolution
+    const resolved = campus.slidePlayerMove
+      ? campus.slidePlayerMove(ox, oz, nx, nz, 0.42)
+      : campus.resolvePlayerCollision(nx, nz, 0.42);
     player.group.position.x = THREE.MathUtils.clamp(resolved.x, -314, 314);
     player.group.position.z = THREE.MathUtils.clamp(resolved.z, -284, 245);
   }
 
   // Smooth third-person action-game rotation: character faces camera forward smoothly when turning or moving
-  if (isPlaying || manualCameraTouched || moving) {
+  if ((isPlaying && !flyoverActive) || manualCameraTouched || moving) {
     player.group.rotation.y = dampAngle(player.group.rotation.y, camYaw, 10.5, dt);
   }
 
@@ -545,10 +661,11 @@ function tick() {
     moving,
     sprinting,
     onGround,
+    emote: moving ? null : activeEmote,
   });
-  player.update(dt, elapsed, moving, sprinting, 0.04);
+  player.update(dt, elapsed, moving, sprinting, 0.04, moving ? null : activeEmote);
 
-  // Camera placement
+  // Camera placement (Welcome orbit -> 5s Intro Flyover -> Normal Follow/Close/Aerial)
   if (!isPlaying) {
     welcomeAngle += dt * 0.065;
     camera.position.set(
@@ -557,6 +674,28 @@ function tick() {
       25 + Math.sin(welcomeAngle) * 155,
     );
     camera.lookAt(0, 8, 25);
+  } else if (flyoverActive) {
+    flyoverElapsed += dt;
+    const rawT = Math.min(1, flyoverElapsed / FLYOVER_DURATION);
+    const t = rawT * rawT * (3 - 2 * rawT); // smoothstep ease-in-out
+    const inv = 1 - t;
+    const p = CAM_PRESETS[0];
+    _flyLookEnd.set(player.group.position.x, player.group.position.y + p.lookY, player.group.position.z);
+    const hDistEnd = Math.cos(p.pitch) * p.zoom;
+    _flyEndPos.set(
+      _flyLookEnd.x + Math.sin(camYaw) * hDistEnd,
+      Math.max(1.15, _flyLookEnd.y + Math.sin(p.pitch) * p.zoom),
+      _flyLookEnd.z + Math.cos(camYaw) * hDistEnd,
+    );
+    // Smooth quadratic Bezier aerial sweep down to TUSKERS 10
+    camera.position.set(
+      inv * inv * _flyStartPos.x + 2 * inv * t * _flyMidPos.x + t * t * _flyEndPos.x,
+      inv * inv * _flyStartPos.y + 2 * inv * t * _flyMidPos.y + t * t * _flyEndPos.y,
+      inv * inv * _flyStartPos.z + 2 * inv * t * _flyMidPos.z + t * t * _flyEndPos.z,
+    );
+    _lookTarget.lerpVectors(_flyLookStart, _flyLookEnd, t);
+    camera.lookAt(_lookTarget);
+    if (rawT >= 1) finishFlyover();
   } else {
     const preset = CAM_PRESETS[camPresetIdx];
     const smoothK = 1 - Math.exp(-7.5 * dt);
@@ -621,6 +760,28 @@ function tick() {
       );
       photoBtn.hidden = !(isPlaying && distWall <= 12.5);
     }
+
+    // Automatic world event toast alerts (only once playing so loading stays clean)
+    const nowRaining = Boolean(env.sim.weather.isRain);
+    const nowLampsOn = Boolean(env.sim.lampsOn);
+    const nowParty = Boolean(campus.isPartyActive?.());
+    if (isPlaying) {
+      if (prevToastRain !== null && nowRaining !== prevToastRain) {
+        showToast(nowRaining ? "Rain starting — Roof closing" : "Weather clearing — Roof opening");
+      } else if (prevToastParty !== nowParty && nowParty) {
+        showToast("Fan Party started at Fan Plaza!");
+      } else if (prevToastLamps !== null && nowLampsOn !== prevToastLamps && nowLampsOn && !nowRaining) {
+        showToast("Evening streetlights ON");
+      }
+    }
+    prevToastRain = nowRaining;
+    prevToastLamps = nowLampsOn;
+    prevToastParty = nowParty;
+
+    // Keep Founding Fan Card stats live if visible
+    if (fcStatDayEl) fcStatDayEl.textContent = `DAY ${env.sim.day}`;
+    if (fcStatWeatherEl) fcStatWeatherEl.textContent = env.sim.weather.name;
+    if (fcStatZoneEl) fcStatZoneEl.textContent = lastLocationText || "MAIN GATE";
   }
 
   campusNav.update(
@@ -759,6 +920,21 @@ async function startCitySession() {
     // Ignore audio restrictions
   }
   loadingEl?.classList.add("done");
+
+  // Trigger quick 5-second intro flyover once per session with Skip button
+  let seenFlyover = false;
+  try {
+    seenFlyover = window.sessionStorage.getItem("ktfc_flyover_seen") === "1";
+    window.sessionStorage.setItem("ktfc_flyover_seen", "1");
+  } catch {
+    seenFlyover = false;
+  }
+  if (!seenFlyover) {
+    flyoverActive = true;
+    flyoverElapsed = 0;
+    if (skipFlyoverBtn) skipFlyoverBtn.hidden = false;
+  }
+
   try {
     if (!getFullscreenElement()) {
       await enterFullscreen();
@@ -852,6 +1028,68 @@ document.querySelector("#close-help")?.addEventListener("click", () => helpModal
 helpModal?.addEventListener("click", (e) => {
   if (e.target === helpModal) helpModal.classList.add("hidden");
 });
+
+// Modal Tabs (Controls vs Founding Fan Card) + localStorage persistence
+const FAN_CARD_KEY = "ktfc_fan_card_v1";
+const tabControlsBtn = document.querySelector("#tab-controls");
+const tabFanCardBtn = document.querySelector("#tab-fancard");
+const panelControlsEl = document.querySelector("#panel-controls");
+const panelFanCardEl = document.querySelector("#panel-fancard");
+const fcNameInput = document.querySelector("#fancard-name-input");
+const fcNumInput = document.querySelector("#fancard-num-input");
+const fcDisplayName = document.querySelector("#fc-display-name");
+const fcDisplayNum = document.querySelector("#fc-display-num");
+const fcStatDayEl = document.querySelector("#fc-stat-day");
+const fcStatWeatherEl = document.querySelector("#fc-stat-weather");
+const fcStatZoneEl = document.querySelector("#fc-stat-zone");
+
+function loadFanCard() {
+  try {
+    const raw = window.localStorage.getItem(FAN_CARD_KEY);
+    if (!raw) return { name: "TUSKERS FAN", number: "10" };
+    const parsed = JSON.parse(raw);
+    return {
+      name: String(parsed?.name || "TUSKERS FAN").slice(0, 20),
+      number: String(parsed?.number || "10").slice(0, 2),
+    };
+  } catch {
+    return { name: "TUSKERS FAN", number: "10" };
+  }
+}
+function saveFanCard(name, number) {
+  try {
+    window.localStorage.setItem(FAN_CARD_KEY, JSON.stringify({ name, number }));
+  } catch {
+    // Ignore restricted storage
+  }
+}
+function renderFanCard() {
+  const nm = (fcNameInput?.value.trim() || "TUSKERS FAN").toUpperCase();
+  const numRaw = Number(fcNumInput?.value);
+  const num = Number.isFinite(numRaw) && numRaw >= 1 && numRaw <= 99 ? String(Math.floor(numRaw)) : "10";
+  if (fcDisplayName) fcDisplayName.textContent = nm;
+  if (fcDisplayNum) fcDisplayNum.textContent = `#${num}`;
+  saveFanCard(nm, num);
+}
+const initCard = loadFanCard();
+if (fcNameInput) fcNameInput.value = initCard.name === "TUSKERS FAN" ? "" : initCard.name;
+if (fcNumInput) fcNumInput.value = initCard.number;
+if (fcDisplayName) fcDisplayName.textContent = initCard.name;
+if (fcDisplayNum) fcDisplayNum.textContent = `#${initCard.number}`;
+fcNameInput?.addEventListener("input", renderFanCard);
+fcNumInput?.addEventListener("input", renderFanCard);
+
+function setHelpTab(tab) {
+  const isCard = tab === "fancard";
+  tabControlsBtn?.classList.toggle("active", !isCard);
+  tabFanCardBtn?.classList.toggle("active", isCard);
+  tabControlsBtn?.setAttribute("aria-selected", String(!isCard));
+  tabFanCardBtn?.setAttribute("aria-selected", String(isCard));
+  if (panelControlsEl) panelControlsEl.hidden = isCard;
+  if (panelFanCardEl) panelFanCardEl.hidden = !isCard;
+}
+tabControlsBtn?.addEventListener("click", () => setHelpTab("controls"));
+tabFanCardBtn?.addEventListener("click", () => setHelpTab("fancard"));
 
 const fullscreenBtn = document.querySelector("#fullscreen-button");
 fullscreenBtn?.addEventListener("click", async () => {

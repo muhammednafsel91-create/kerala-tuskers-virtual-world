@@ -36,6 +36,7 @@ function createNpcMesh({
   hairColor = "#181513",
   skinColor = "#a87450",
   vestColor = null,
+  umbrellaColor = null,
   role = "fan",
 }) {
   const isGuard = role === "guard";
@@ -212,7 +213,33 @@ function createNpcMesh({
     armL.rotation.x = -0.35;
   }
 
-  return { root, armL, armR, legL, legR, recMat, role };
+  // Optional overhead umbrella for road/sidewalk walking NPCs (shown smoothly during rain)
+  let umbrella = null;
+  if (umbrellaColor) {
+    umbrella = new THREE.Group();
+    umbrella.position.set(0.18, 1.38, 0.08);
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012, 0.012, 0.88, 6),
+      darkMat,
+    );
+    shaft.position.y = 0.44;
+    umbrella.add(shaft);
+    const canopy = new THREE.Mesh(
+      new THREE.ConeGeometry(0.68, 0.22, 10, 1, false),
+      new THREE.MeshStandardMaterial({ color: umbrellaColor, roughness: 0.45, metalness: 0.1 }),
+    );
+    canopy.position.y = 0.86;
+    canopy.castShadow = true;
+    umbrella.add(canopy);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.015, 0.07, 6), goldMat);
+    tip.position.y = 0.99;
+    umbrella.add(tip);
+    umbrella.scale.setScalar(0.001);
+    umbrella.visible = false;
+    root.add(umbrella);
+  }
+
+  return { root, armL, armR, legL, legR, recMat, role, umbrella };
 }
 
 /**
@@ -972,6 +999,66 @@ export function buildLivingCampus(
   group.add(photoWall);
   collision?.addBoxCentered(photoWallPos.x, photoWallPos.z, 9.6, 2.2, "sponsor_photo_wall");
 
+  // Single Side-Edge Rain Shelter Canopy on EAST edge of P02 Fan Plaza (51.5, 0, 95)
+  // Keeps central stone-tile plaza, LED Stage, Photo Wall, and Stats Board 100% open!
+  const SHELTER_BOUNDS = { minX: 49.0, maxX: 54.0, minZ: 87.5, maxZ: 102.5 };
+  const shelter = new THREE.Group();
+  shelter.position.set(51.5, 0, 95.0);
+  const sheetMat = new THREE.MeshStandardMaterial({ color: "#2b3035", roughness: 0.48, metalness: 0.72 });
+  const windPanelMat = new THREE.MeshStandardMaterial({
+    color: "#1b2428", roughness: 0.25, metalness: 0.35, transparent: true, opacity: 0.42,
+  });
+  const shelterLedMat = new THREE.MeshStandardMaterial({
+    color: "#ffe9ae", emissive: new THREE.Color("#ffd470"), emissiveIntensity: 0.12, roughness: 0.2,
+  });
+  // Flush ground base pad
+  const shBase = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.08, 18.0), darkMetalMat);
+  shBase.position.y = 0.04; shBase.receiveShadow = true; shelter.add(shBase);
+  // 4 pairs of matte-black steel support posts (west side taller for sloped drainage to east)
+  for (const pz of [-8.2, -2.7, 2.7, 8.2]) {
+    const postW = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.65, 8), darkMetalMat);
+    postW.position.set(-2.95, 1.825, pz); postW.castShadow = !isSoftwareGl; shelter.add(postW);
+    const postE = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.18, 8), darkMetalMat);
+    postE.position.set(2.95, 1.59, pz); postE.castShadow = !isSoftwareGl; shelter.add(postE);
+    collision?.addCircle(51.5 - 2.95, 95.0 + pz, 0.24, "p02_shelter_post");
+    collision?.addCircle(51.5 + 2.95, 95.0 + pz, 0.24, "p02_shelter_post");
+  }
+  // Sloped corrugated-sheet roof (ribbed silhouette) + gold fascia trim
+  const shRoofPivot = new THREE.Group();
+  shRoofPivot.position.set(0, 3.45, 0);
+  shRoofPivot.rotation.z = -0.08;
+  const shDeck = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.14, 18.8), sheetMat);
+  shDeck.castShadow = !isSoftwareGl; shDeck.receiveShadow = true; shRoofPivot.add(shDeck);
+  for (let rz = -8.8; rz <= 8.8; rz += 1.1) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(7.24, 0.09, 0.24), darkMetalMat);
+    rib.position.set(0, 0.1, rz);
+    shRoofPivot.add(rib);
+  }
+  const shTrimW = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 18.96), goldMat);
+  shTrimW.position.set(-3.62, -0.02, 0); shRoofPivot.add(shTrimW);
+  const shTrimE = shTrimW.clone(); shTrimE.position.x = 3.62; shRoofPivot.add(shTrimE);
+  const shLedStrip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 16.4), shelterLedMat);
+  shLedStrip.position.set(0, -0.1, 0); shRoofPivot.add(shLedStrip);
+  shelter.add(shRoofPivot);
+  // Subtle tinted East back wind-screen
+  const shBack = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.5, 16.2), windPanelMat);
+  shBack.position.set(3.05, 1.35, 0); shelter.add(shBack);
+  // Slim matte-black steel seating bench inside shelter
+  const shBench = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.1, 10.6), darkMetalMat);
+  shBench.position.set(2.05, 0.48, 0); shBench.castShadow = !isSoftwareGl; shelter.add(shBench);
+  const shBenchTrim = new THREE.Mesh(new THREE.BoxGeometry(0.79, 0.04, 10.68), goldMat);
+  shBenchTrim.position.set(2.05, 0.54, 0); shelter.add(shBenchTrim);
+  for (const bz of [-4.4, 0, 4.4]) {
+    const bLeg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.44, 0.12), darkMetalMat);
+    bLeg.position.set(2.05, 0.22, bz); shelter.add(bLeg);
+  }
+  collision?.addBoxCentered(51.5 + 2.05, 95.0, 0.95, 10.8, "p02_shelter_bench");
+  group.add(shelter);
+
+  // Exterior night security glow lights collection (driven by environment.js)
+  const securityNightLights = [];
+  const signEmissiveMats = [shelterLedMat];
+
   // ---------------------------------------------------------------------------
   // 3. P07 KTFC Security Office & Complaints HQ (-32, +185, 38×40m)
   // ---------------------------------------------------------------------------
@@ -1007,6 +1094,21 @@ export function buildLivingCampus(
     new THREE.MeshStandardMaterial({ map: helpSignTex, emissive: new THREE.Color("#d4af37"), emissiveMap: helpSignTex, emissiveIntensity: 0.25, roughness: 0.35 }),
   );
   helpSign.position.set(0, 0.62, -6.62); helpSign.rotation.y = Math.PI; secOffice.add(helpSign);
+
+  // Exterior Security Office canopy glow bar + warm night PointLight
+  const p07GlowMat = new THREE.MeshStandardMaterial({
+    color: "#fff1c6", emissive: new THREE.Color("#ffd470"), emissiveIntensity: 0.12, roughness: 0.2,
+  });
+  signEmissiveMats.push(p07GlowMat, secSignMat);
+  const p07GlowBar = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.12, 0.22), p07GlowMat);
+  p07GlowBar.position.set(0, 4.35, -5.65); secOffice.add(p07GlowBar);
+  if (!isSoftwareGl) {
+    const secLight = new THREE.PointLight("#ffd688", 0, 28, 1.4);
+    secLight.position.set(0, 3.8, -7.2);
+    secLight.userData.baseIntensity = 22;
+    secOffice.add(secLight);
+    securityNightLights.push(secLight);
+  }
 
   group.add(secOffice);
   wallObstacles.push({ minX: -39.0, maxX: -25.0, minZ: 176.5, maxZ: 193.5 });
@@ -1054,6 +1156,24 @@ export function buildLivingCampus(
     gap.position.set(cx + 0.8, 0.045, 0);
     emStation.add(gap);
   }
+  // Exterior Fire & Ambulance Bay crisp night wash fixtures + subtle PointLight
+  const p08GlowMat = new THREE.MeshStandardMaterial({
+    color: "#fff4eb", emissive: new THREE.Color("#ffd0c8"), emissiveIntensity: 0.14, roughness: 0.2,
+  });
+  signEmissiveMats.push(p08GlowMat, emSignMat);
+  for (const bz of [-4.8, 4.8]) {
+    const fix = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 4.6), p08GlowMat);
+    fix.position.set(-7.15, 6.02, bz);
+    emStation.add(fix);
+  }
+  if (!isSoftwareGl) {
+    const emLight = new THREE.PointLight("#ffe4dc", 0, 32, 1.4);
+    emLight.position.set(-9.5, 5.4, 0);
+    emLight.userData.baseIntensity = 26;
+    emStation.add(emLight);
+    securityNightLights.push(emLight);
+  }
+
   group.add(emStation);
   wallObstacles.push({ minX: 41.8, maxX: 44.0, minZ: 174.8, maxZ: 195.2 });
   collision?.addBox(42.2, 174.8, 43.8, 195.2, "p08_back_wall");
@@ -1322,28 +1442,40 @@ export function buildLivingCampus(
   };
 
   // ---------------------------------------------------------------------------
-  // 9. 12 Uniformly Scaled 1.75m Fan NPCs Distributed Around v2 Active Zones
+  // 9. 20 Uniformly Scaled 1.75m Fan NPCs (Extra crowd in P02 Fan Plaza!)
   // ---------------------------------------------------------------------------
   const fanZones = [
-    { minX: -18, maxX: -6, minZ: 88, maxZ: 108 },    // P02 Fan Plaza West
-    { minX: 6, maxX: 20, minZ: 88, maxZ: 108 },      // P02 Fan Plaza East
-    { minX: -12, maxX: 12, minZ: 96, maxZ: 118 },    // P02 Fan Plaza Center
-    { minX: -48, maxX: -20, minZ: 74, maxZ: 98 },    // P02 Photo Wall side
-    { minX: 24, maxX: 52, minZ: 72, maxZ: 102 },     // P02 Stats Board side
-    { minX: -22, maxX: -12, minZ: 168, maxZ: 196 },  // P07 Security HQ walkway
-    { minX: 16, maxX: 26, minZ: 168, maxZ: 196 },    // P08 Emergency Bay walkway
-    { minX: -22, maxX: -10, minZ: 130.6, maxZ: 131.8 }, // Concourse sidewalk W
-    { minX: 10, maxX: 28, minZ: 130.6, maxZ: 131.8 },   // Concourse sidewalk E
-    { minX: 138, maxX: 164, minZ: 104, maxZ: 118 },  // P18 Media Press Room Yard
-    { minX: -28, maxX: -10, minZ: 43, maxZ: 45 },    // P01 Stadium View West
-    { minX: 26, maxX: 48, minZ: 43, maxZ: 45 },      // P01 Stadium View East
+    { minX: -18, maxX: -6, minZ: 88, maxZ: 108, plaza: true },     // 0: P02 Fan Plaza West
+    { minX: 6, maxX: 20, minZ: 88, maxZ: 108, plaza: true },       // 1: P02 Fan Plaza East
+    { minX: -12, maxX: 12, minZ: 96, maxZ: 118, plaza: true },     // 2: P02 Fan Plaza Center
+    { minX: -48, maxX: -20, minZ: 74, maxZ: 98, plaza: true },     // 3: P02 Photo Wall side
+    { minX: 24, maxX: 44, minZ: 76, maxZ: 102, plaza: true },      // 4: P02 Stats Board side
+    { minX: -22, maxX: -12, minZ: 168, maxZ: 196, road: true },    // 5: P07 Security HQ walkway
+    { minX: 16, maxX: 26, minZ: 168, maxZ: 196, road: true },      // 6: P08 Emergency Bay walkway
+    { minX: -22, maxX: -10, minZ: 130.6, maxZ: 131.8, road: true }, // 7: Concourse sidewalk W
+    { minX: 10, maxX: 28, minZ: 130.6, maxZ: 131.8, road: true },   // 8: Concourse sidewalk E
+    { minX: 138, maxX: 164, minZ: 104, maxZ: 118, road: true },    // 9: P18 Media Press Room Yard
+    { minX: -28, maxX: -10, minZ: 43, maxZ: 45, road: true },      // 10: P01 Stadium View West
+    { minX: 26, maxX: 48, minZ: 43, maxZ: 45, road: true },        // 11: P01 Stadium View East
+    // Additional P02 Fan Plaza crowd (indices 12..19)
+    { minX: -10, maxX: 10, minZ: 86, maxZ: 98, plaza: true },      // 12: Stage Front
+    { minX: -24, maxX: -8, minZ: 94, maxZ: 112, plaza: true },     // 13: Mid West Plaza
+    { minX: 12, maxX: 26, minZ: 90, maxZ: 108, plaza: true },      // 14: Mid East Plaza
+    { minX: -36, maxX: -16, minZ: 88, maxZ: 104, plaza: true },    // 15: Near Photo Wall
+    { minX: 16, maxX: 38, minZ: 82, maxZ: 100, plaza: true },      // 16: Near Shelter & Stats
+    { minX: -8, maxX: 8, minZ: 102, maxZ: 122, plaza: true },      // 17: South Plaza Entry
+    { minX: -22, maxX: 0, minZ: 86, maxZ: 102, plaza: true },      // 18: Stage West Flank
+    { minX: 4, maxX: 24, minZ: 98, maxZ: 116, plaza: true },       // 19: South East Plaza
   ];
 
   const fanPalette = [
     ["#17191a", "#d4af37"], ["#2e6f7a", null], ["#ede6d3", null], ["#7a2c33", null],
     ["#2f5682", null], ["#3c6e3d", null], ["#d4af37", "#17191a"], ["#5d4975", null],
     ["#c25a34", null], ["#2d3338", null], ["#22483c", "#d4af37"], ["#8f5d38", null],
+    ["#141618", "#d4af37"], ["#e5d8b8", null], ["#263b59", null], ["#181818", null],
+    ["#b88d2c", "#141414"], ["#445d4a", null], ["#6b2b39", null], ["#212426", "#d4af37"],
   ];
+  const umbrellaColors = ["#151719", "#d4af37", "#233952", "#692831", "#2c5450", "#1f2224"];
   const skins = ["#a77452", "#8f5d3e", "#c28f6a", "#9c6b49", "#b5825d"];
 
   const pickPointInZone = (b) =>
@@ -1355,8 +1487,13 @@ export function buildLivingCampus(
 
   const fans = fanPalette.map(([shirt, vest], idx) => {
     const zone = fanZones[idx % fanZones.length];
+    const isRoadFan = Boolean(zone.road);
     const npc = createNpcMesh({
-      shirtColor: shirt, vestColor: vest, skinColor: skins[idx % skins.length], role: "fan",
+      shirtColor: shirt,
+      vestColor: vest,
+      skinColor: skins[idx % skins.length],
+      umbrellaColor: isRoadFan ? umbrellaColors[idx % umbrellaColors.length] : null,
+      role: "fan",
     });
     npc.root.position.copy(pickPointInZone(zone));
     group.add(npc.root);
@@ -1364,6 +1501,10 @@ export function buildLivingCampus(
     return {
       ...npc,
       homeZone: zone,
+      isPlazaFan: Boolean(zone.plaza),
+      isRoadFan,
+      shelterTarget: pickPointInZone(SHELTER_BOUNDS),
+      umbrellaScale: 0.001,
       target: pickPointInZone(zone),
       speed: 1.25 + Math.random() * 0.45,
       phase: Math.random() * Math.PI * 2,
@@ -1821,9 +1962,20 @@ export function buildLivingCampus(
     }
     if (anySpray) sprayInst.instanceMatrix.needsUpdate = true;
 
-    // Update 12 Campus-Wide Fan NPCs
+    // Update 20 Campus-Wide Fan NPCs (rain shelter, umbrellas, party crowd, emote reactions)
+    const isRainingNow = sim.currentRain > 0.14 || sim.weather.isRain;
+    const playerEmote = playerState?.emote || null;
     for (let i = 0; i < fans.length; i++) {
       const f = fans[i];
+
+      // Smoothly deploy/fold umbrellas on road/sidewalk-walking NPCs during rain
+      if (f.umbrella) {
+        const wantUmb = isRainingNow ? 1.0 : 0.001;
+        f.umbrellaScale = THREE.MathUtils.lerp(f.umbrellaScale, wantUmb, 1 - Math.exp(-5.0 * dt));
+        f.umbrella.scale.setScalar(f.umbrellaScale);
+        f.umbrella.visible = f.umbrellaScale > 0.04;
+      }
+
       if (f.arguing) {
         const dx = f.target.x - f.root.position.x;
         const dz = f.target.z - f.root.position.z;
@@ -1841,6 +1993,7 @@ export function buildLivingCampus(
           const swing = Math.sin(elapsed * 8 + f.phase) * 0.5;
           f.legL.rotation.x = swing; f.legR.rotation.x = -swing;
           f.armL.rotation.x = -swing * 0.7; f.armR.rotation.x = swing * 0.7;
+          f.armL.rotation.z = 0; f.armR.rotation.z = 0;
         } else {
           const pIdx = argState.pair[0] === i ? argState.pair[1] : argState.pair[0];
           const partner = fans[pIdx];
@@ -1849,6 +2002,7 @@ export function buildLivingCampus(
           f.legL.rotation.x = 0; f.legR.rotation.x = 0;
           f.armL.rotation.x = -1.05 + Math.sin(elapsed * 11 + i) * 0.45;
           f.armR.rotation.x = -0.95 + Math.cos(elapsed * 13 + i) * 0.5;
+          f.armL.rotation.z = 0; f.armR.rotation.z = 0;
           alertSprite.visible = true;
           alertSprite.position.set(
             (fans[argState.pair[0]].root.position.x + fans[argState.pair[1]].root.position.x) * 0.5,
@@ -1876,28 +2030,98 @@ export function buildLivingCampus(
           f.legL.rotation.x = 0; f.legR.rotation.x = 0;
           f.armL.rotation.x = 0; f.armR.rotation.x = 0;
         }
+        f.armL.rotation.z = 0; f.armR.rotation.z = 0;
         continue;
       }
 
-      if (partyState.active && i <= 2) {
-        const cheerX = -3.8 + i * 3.8;
-        const cheerZ = 85.8 + (i % 2) * 2.2;
+      // Nearby NPC Emote Reaction (within 10m of TUSKERS 10 performing Wave / Clap / Celebrate)
+      if (playerEmote && playerState) {
+        const pdx = playerState.x - f.root.position.x;
+        const pdz = playerState.z - f.root.position.z;
+        if (Math.hypot(pdx, pdz) <= 10.0) {
+          f.root.rotation.y = dampAngle(f.root.rotation.y, Math.atan2(pdx, pdz), 8, dt);
+          f.legL.rotation.x *= 0.82;
+          f.legR.rotation.x *= 0.82;
+          const ak = 1 - Math.exp(-12 * dt);
+          if (playerEmote === "wave") {
+            f.armR.rotation.x = THREE.MathUtils.lerp(f.armR.rotation.x, -2.4, ak);
+            f.armR.rotation.z = THREE.MathUtils.lerp(f.armR.rotation.z, -0.35 + Math.sin(elapsed * 10 + f.phase) * 0.4, ak);
+            f.armL.rotation.x = THREE.MathUtils.lerp(f.armL.rotation.x, -0.1, ak);
+            f.armL.rotation.z = THREE.MathUtils.lerp(f.armL.rotation.z, 0.08, ak);
+            f.root.position.y = 0.04;
+          } else if (playerEmote === "clap") {
+            const cw = Math.abs(Math.sin(elapsed * 13 + f.phase));
+            f.armL.rotation.x = THREE.MathUtils.lerp(f.armL.rotation.x, -1.25, ak);
+            f.armR.rotation.x = THREE.MathUtils.lerp(f.armR.rotation.x, -1.25, ak);
+            f.armL.rotation.z = THREE.MathUtils.lerp(f.armL.rotation.z, -0.46 + cw * 0.34, ak);
+            f.armR.rotation.z = THREE.MathUtils.lerp(f.armR.rotation.z, 0.46 - cw * 0.34, ak);
+            f.root.position.y = 0.04;
+          } else if (playerEmote === "celebrate") {
+            f.armL.rotation.x = THREE.MathUtils.lerp(f.armL.rotation.x, -2.65 + Math.sin(elapsed * 9 + f.phase) * 0.2, ak);
+            f.armR.rotation.x = THREE.MathUtils.lerp(f.armR.rotation.x, -2.65 + Math.cos(elapsed * 9 + f.phase) * 0.2, ak);
+            f.armL.rotation.z = THREE.MathUtils.lerp(f.armL.rotation.z, 0.32, ak);
+            f.armR.rotation.z = THREE.MathUtils.lerp(f.armR.rotation.z, -0.32, ak);
+            f.root.position.y = 0.04 + Math.max(0, Math.sin(elapsed * 7.5 + f.phase)) * 0.14;
+          }
+          continue;
+        }
+      }
+
+      // During rain, P02 Fan Plaza NPCs take cover under the East-edge sheet canopy shelter
+      if (isRainingNow && f.isPlazaFan) {
+        const dx = f.shelterTarget.x - f.root.position.x;
+        const dz = f.shelterTarget.z - f.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        f.root.position.y = 0.04;
+        if (dist > 0.45) {
+          f.root.rotation.y = dampAngle(f.root.rotation.y, Math.atan2(dx, dz), 6, dt);
+          const step = Math.min(dist, 2.25 * dt);
+          let nx = f.root.position.x + Math.sin(f.root.rotation.y) * step;
+          let nz = f.root.position.z + Math.cos(f.root.rotation.y) * step;
+          if (collision) {
+            const res = collision.resolveCircle(nx, nz, 0.42, f.root.position);
+            nx = res.x; nz = res.z;
+          }
+          f.root.position.x = nx;
+          f.root.position.z = nz;
+          const swing = Math.sin(elapsed * 6.8 + f.phase) * 0.45;
+          f.legL.rotation.x = swing; f.legR.rotation.x = -swing;
+          f.armL.rotation.x = -swing * 0.65; f.armR.rotation.x = swing * 0.65;
+          f.armL.rotation.z = 0; f.armR.rotation.z = 0;
+        } else {
+          f.root.rotation.y = dampAngle(f.root.rotation.y, -Math.PI / 2, 4, dt);
+          f.legL.rotation.x *= 0.85; f.legR.rotation.x *= 0.85;
+          f.armL.rotation.x *= 0.85; f.armR.rotation.x *= 0.85;
+          f.armL.rotation.z *= 0.85; f.armR.rotation.z *= 0.85;
+        }
+        continue;
+      }
+
+      // Dry Fan Party gathering near LED Stage (expanded crowd!)
+      if (partyState.active && f.isPlazaFan && (i <= 2 || i >= 12)) {
+        const partyIdx = i <= 2 ? i : i - 9;
+        const row = Math.floor(partyIdx / 4);
+        const col = partyIdx % 4;
+        const cheerX = -7.5 + col * 5.0 + (row % 2) * 1.4;
+        const cheerZ = 85.2 + row * 3.0;
         const dx = cheerX - f.root.position.x;
         const dz = cheerZ - f.root.position.z;
         const dist = Math.hypot(dx, dz);
-        if (dist > 0.45) {
+        if (dist > 0.5) {
           f.root.rotation.y = dampAngle(f.root.rotation.y, Math.atan2(dx, dz), 6, dt);
           const step = Math.min(dist, 2.4 * dt);
           f.root.position.x += Math.sin(f.root.rotation.y) * step;
           f.root.position.z += Math.cos(f.root.rotation.y) * step;
           const swing = Math.sin(elapsed * 7 + f.phase) * 0.44;
           f.legL.rotation.x = swing; f.legR.rotation.x = -swing;
+          f.armL.rotation.z = 0; f.armR.rotation.z = 0;
         } else {
           f.root.rotation.y = dampAngle(f.root.rotation.y, Math.PI, 6, dt);
           f.root.position.y = 0.04 + Math.max(0, Math.sin(elapsed * 6.5 + i * 1.4)) * 0.14;
           f.legL.rotation.x = 0; f.legR.rotation.x = 0;
           f.armL.rotation.x = -2.45 + Math.sin(elapsed * 9 + i) * 0.25;
           f.armR.rotation.x = -2.45 + Math.cos(elapsed * 9 + i) * 0.25;
+          f.armL.rotation.z = 0.2; f.armR.rotation.z = -0.2;
         }
         continue;
       }
@@ -1907,6 +2131,7 @@ export function buildLivingCampus(
         f.waitTimer -= dt;
         f.legL.rotation.x *= 0.85; f.legR.rotation.x *= 0.85;
         f.armL.rotation.x *= 0.85; f.armR.rotation.x *= 0.85;
+        f.armL.rotation.z *= 0.85; f.armR.rotation.z *= 0.85;
         continue;
       }
 
@@ -1940,6 +2165,7 @@ export function buildLivingCampus(
         const swing = Math.sin(elapsed * 5.2 + f.phase) * 0.42;
         f.legL.rotation.x = swing; f.legR.rotation.x = -swing;
         f.armL.rotation.x = -swing * 0.65; f.armR.rotation.x = swing * 0.65;
+        f.armL.rotation.z = 0; f.armR.rotation.z = 0;
       } else {
         f.target = pickPointInZone(f.homeZone);
         f.waitTimer = 1.6 + Math.random() * 3.4;
@@ -1995,6 +2221,9 @@ export function buildLivingCampus(
   return {
     blockedAt,
     photoWallPos,
+    shelterBounds: SHELTER_BOUNDS,
+    securityNightLights,
+    signEmissiveMats,
     isPartyActive: () => partyState.active,
     getPatrolMarkers,
     update,

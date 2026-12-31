@@ -258,4 +258,58 @@ body.hud-hidden .show-hud-btn{display:inline-flex}
 .fallback-actions{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:6px}
 .fallback-actions button{width:100%;margin:0}
 
+/* Toast notifications (top-center, auto-fade, non-blocking) */
+.toast-banner{position:fixed;z-index:8;top:calc(52px + env(safe-area-inset-top));left:50%;transform:translateX(-50%) translateY(-8px);opacity:0;padding:7px 14px;border:1px solid rgba(212,175,55,0.72);border-radius:999px;background:rgba(18,18,18,0.88);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#f7e5a8;font-size:10px;font-weight:800;letter-spacing:.08em;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,0.48);pointer-events:none;transition:opacity .28s ease,transform .28s ease;max-width:calc(100dvw - 24px);overflow:hidden;text-overflow:ellipsis}
+.toast-banner.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast-banner[hidden]{display:none}
+@media (max-width:1020px){.toast-banner{top:calc(90px + env(safe-area-inset-top))}}
+@media (orientation:landscape) and (max-height:600px){.toast-banner{top:calc(40px + env(safe-area-inset-top));font-size:8.5px;padding:5px 11px}}
 
+/* Intro Flyover Skip button (bottom-right) */
+.skip-flyover-btn{position:fixed;z-index:9;right:calc(18px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));border:1px solid rgba(212,175,55,0.85);background:rgba(18,18,18,0.88);color:#f7e2a0;padding:9px 18px;border-radius:999px;font-size:10px;font-weight:900;letter-spacing:.16em;box-shadow:0 8px 26px rgba(0,0,0,0.52);cursor:pointer;touch-action:manipulation;pointer-events:auto}
+.skip-flyover-btn[hidden]{display:none}
+.skip-flyover-btn:active{transform:scale(.95)}
+
+/* Right-side compact RUN / AUTO / EMOTE cluster & tray */
+.right-controls-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:7px;pointer-events:none}
+.mini-toggles{display:flex;align-items:center;gap:6px;pointer-events:auto}
+.mini-pill-btn{border:1px solid rgba(212,175,55,0.58);background:rgba(18,18,18,0.78);color:#f4e2a8;padding:5px 10px;border-radius:999px;font-size:8px;font-weight:900;letter-spacing:.12em;cursor:pointer;touch-action:manipulation;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,0.38)}
+.mini-pill-btn.active{background:linear-gradient(135deg,#e2be6c,#9d7738);color:#121212;border-color:#f4de94}
+.mini-pill-btn:active{transform:scale(.94)}
+.emote-tray{display:flex;align-items:center;gap:5px;padding:4px;border:1px solid rgba(212,175,55,0.52);border-radius:999px;background:rgba(18,18,18,0.88);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:auto;box-shadow:0 6px 20px rgba(0,0,0,0.48)}
+.emote-tray[hidden]{display:none}
+.emote-chip{border:1px solid rgba(212,175,55,0.42);background:rgba(36,34,26,0.92);color:#f7e5a8;padding:5px 10px;border-radius:999px;font-size:8px;font-weight:800;letter-spacing:.1em;cursor:pointer;touch-action:manipulation}
+.emote-chip.active{background:#d4af37;color:#121212}
+@media (orientation:landscape) and (max-height:600px){
+  .right-controls-wrap{gap:4px}
+  .mini-pill-btn,.emote-chip{font-size:6.8px;padding:4px 8px}
+}
+
+/* Settings / Founding Fan Card Modal Tabs & Card */
+.modal-tabs{display:flex;gap:6px;margin:8px 0 14px;border-bottom:1px solid rgba(212,175,55,0.28);padding-bottom:8px}
+.modal-tab{flex:1;border:1px solid rgba(212,175,55,0.35);background:rgba(18,18,18,0.65);color:#cfc4a6;padding:7px 10px;border-radius:4px;font-size:9.5px;font-weight:900;letter-spacing:.14em;cursor:pointer;touch-action:manipulation}
+.modal-tab.active{background:linear-gradient(135deg,#e2be6c,#9d7738);color:#121212;border-color:#f4dd92}
+.modal-panel[hidden]{display:none}
+.fancard-inputs{display:flex;gap:10px;margin-bottom:14px}
+.fc-field{flex:1;display:flex;flex-direction:column;gap:4px}
+.fc-field.fc-num{flex:0 0 84px}
+.fc-field span{font-size:8.5px;font-weight:800;letter-spacing:.14em;color:#e5c977;text-transform:uppercase}
+.fc-field input{border:1px solid rgba(212,175,55,0.48);background:#121212;color:#f8f0d8;padding:8px 10px;border-radius:4px;font-size:12px;font-weight:700;user-select:text;-webkit-user-select:text}
+.founding-fan-card{position:relative;padding:18px;border:1.5px solid #d4af37;border-radius:10px;background:radial-gradient(circle at 85% 15%,rgba(212,175,55,0.22),transparent 55%),linear-gradient(145deg,#1d1a14 0%,#121212 60%,#0c0c0c 100%);box-shadow:0 16px 40px rgba(0,0,0,0.62),inset 0 0 22px rgba(212,175,55,0.1);color:#f8f2df}
+.fc-top{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.fc-crest{width:40px;height:40px;border-radius:50%;border:1.5px solid #d4af37;display:grid;place-items:center;font:700 15px Georgia,serif;color:#f0d47d;background:#121212;flex-shrink:0}
+.fc-brand strong,.fc-brand small{display:block;letter-spacing:.14em}
+.fc-brand strong{font-size:11px;color:#f7ecc7}
+.fc-brand small{font-size:7.5px;color:#d4af37;margin-top:2px}
+.fc-jersey{margin-left:auto;font:900 28px/1 Georgia,serif;color:#d4af37;text-shadow:0 2px 10px rgba(212,175,55,0.35)}
+.fc-body{margin-bottom:14px}
+.fc-label{display:block;font-size:7.5px;letter-spacing:.2em;color:#bca972}
+.fc-name{display:block;font-size:20px;font-weight:900;letter-spacing:.08em;color:#fff7df;margin-top:2px;word-break:break-word}
+.fc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 0;border-top:1px solid rgba(212,175,55,0.28);border-bottom:1px solid rgba(212,175,55,0.28)}
+.fc-stats span{display:block;font-size:7px;letter-spacing:.16em;color:#b8aa82}
+.fc-stats strong{display:block;font-size:10px;letter-spacing:.06em;color:#f6e6b2;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-foot{margin-top:10px;font-size:7px;font-weight:800;letter-spacing:.18em;color:#d4af37;text-align:center}
+
+body.hud-hidden .toast-banner,
+body.hud-hidden .emote-tray,
+body.hud-hidden .skip-flyover-btn{opacity:0 !important;visibility:hidden !important;pointer-events:none !important}

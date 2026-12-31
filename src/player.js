@@ -215,17 +215,61 @@ export function createPlayer(scene) {
     }
   })();
 
+  let emoteBlend = 0;
+
   return {
     group: player,
-    update(dt, elapsed, moving, sprinting, groundY = 0.04) {
+    update(dt, elapsed, moving, sprinting, groundY = 0.04, emote = null) {
       if (mixer) mixer.update(dt);
       const freq = sprinting ? 13.0 : 9.4;
       const stride = moving ? Math.sin(elapsed * freq) * (sprinting ? 1.0 : 0.72) : Math.sin(elapsed * 2.0) * 0.025;
       legs[0].rotation.x = stride;
       legs[1].rotation.x = -stride;
-      arms[0].rotation.x = -stride * 0.78;
-      arms[1].rotation.x = stride * 0.78;
-      torso.rotation.y = moving ? Math.sin(elapsed * freq) * 0.05 : 0;
+
+      let targetArmLx = -stride * 0.78;
+      let targetArmRx = stride * 0.78;
+      let targetArmLz = 0;
+      let targetArmRz = 0;
+      let targetTorsoY = moving ? Math.sin(elapsed * freq) * 0.05 : 0;
+      let targetTorsoX = 0;
+      let hopY = 0;
+
+      const activeEmote = !moving && emote ? emote : null;
+      emoteBlend = THREE.MathUtils.lerp(emoteBlend, activeEmote ? 1 : 0, 1 - Math.exp(-10 * dt));
+
+      if (activeEmote === "wave") {
+        // Right arm raised waving cheerfully side-to-side
+        targetArmRx = -2.45;
+        targetArmRz = -0.35 + Math.sin(elapsed * 10.5) * 0.42;
+        targetArmLx = -0.12;
+        targetArmLz = 0.12;
+        targetTorsoY = Math.sin(elapsed * 2.6) * 0.08;
+      } else if (activeEmote === "clap") {
+        // Both arms angled forward clapping rhythmically at chest level
+        const clapWave = Math.sin(elapsed * 13.5);
+        targetArmLx = -1.25;
+        targetArmRx = -1.25;
+        targetArmLz = -0.46 + Math.abs(clapWave) * 0.34;
+        targetArmRz = 0.46 - Math.abs(clapWave) * 0.34;
+        targetTorsoX = Math.max(0, clapWave) * 0.04;
+      } else if (activeEmote === "celebrate") {
+        // Both arms raised high with celebratory bounce
+        targetArmLx = -2.75 + Math.sin(elapsed * 9.5) * 0.18;
+        targetArmRx = -2.75 + Math.cos(elapsed * 9.5) * 0.18;
+        targetArmLz = 0.36;
+        targetArmRz = -0.36;
+        targetTorsoY = Math.sin(elapsed * 5.0) * 0.12;
+        hopY = Math.max(0, Math.sin(elapsed * 8.2)) * 0.16;
+      }
+
+      const ak = 1 - Math.exp(-14 * dt);
+      arms[0].rotation.x = THREE.MathUtils.lerp(arms[0].rotation.x, targetArmLx, ak);
+      arms[1].rotation.x = THREE.MathUtils.lerp(arms[1].rotation.x, targetArmRx, ak);
+      arms[0].rotation.z = THREE.MathUtils.lerp(arms[0].rotation.z, targetArmLz, ak);
+      arms[1].rotation.z = THREE.MathUtils.lerp(arms[1].rotation.z, targetArmRz, ak);
+      torso.rotation.y = THREE.MathUtils.lerp(torso.rotation.y, targetTorsoY, ak);
+      torso.rotation.x = THREE.MathUtils.lerp(torso.rotation.x, targetTorsoX, ak);
+      fallback.position.y = THREE.MathUtils.lerp(fallback.position.y, hopY, 1 - Math.exp(-16 * dt));
 
       // Realistic periodic eyelid blink every ~3.8 seconds
       const blinkCycle = elapsed % 3.8;
@@ -235,7 +279,7 @@ export function createPlayer(scene) {
       }
 
       if (customModel) {
-        customModel.position.y = modelBaseY;
+        customModel.position.y = modelBaseY + hopY;
         if (mixer) {
           const desired = moving ? (sprinting ? "run" : "walk") : "idle";
           const next = actions[desired] || actions.walk || actions.idle;
@@ -253,7 +297,7 @@ export function createPlayer(scene) {
         }
       }
 
-      const h = Math.max(0, player.position.y - groundY);
+      const h = Math.max(0, player.position.y - groundY + hopY);
       contactShadow.position.set(player.position.x, groundY + 0.025, player.position.z);
       const sc = Math.max(0.55, 1 - h * 0.14);
       contactShadow.scale.set(sc, sc, 1);

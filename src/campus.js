@@ -210,7 +210,9 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     roughnessMap: plainRoadTex.roughnessMap, roughness: 0.86,
   });
   plainAsphaltMat.userData.dryRoughness = 0.86;
-  wettableMats.push(roadNSMat, roadEWMat, plainAsphaltMat);
+  const wettableRoadMats = [roadNSMat, roadEWMat, plainAsphaltMat];
+  wettableMats.push(...wettableRoadMats);
+  const signEmissiveMats = [];
 
   const concreteMat = new THREE.MeshStandardMaterial({
     map: concreteTex.map, bumpMap: concreteTex.bumpMap, bumpScale: 0.06, roughness: 0.9,
@@ -303,6 +305,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     roughnessMap: hwyTex.roughnessMap, roughness: 0.86,
   });
   hwyMat.userData.dryRoughness = 0.86;
+  wettableRoadMats.push(hwyMat);
   wettableMats.push(hwyMat);
   const hwyMesh = new THREE.Mesh(new THREE.PlaneGeometry(16, 410), hwyMat);
   hwyMesh.rotation.x = -Math.PI / 2;
@@ -386,6 +389,41 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   lampBulbInst.computeBoundingSphere();
   root.add(lampPostInst, lampBulbInst);
 
+  // Subtle radial-gradient LED ground light pools under every streetlight (zero PointLight cost on mobile!)
+  const poolCanvas = document.createElement("canvas");
+  poolCanvas.width = 128;
+  poolCanvas.height = 128;
+  const pCtx = poolCanvas.getContext("2d");
+  if (pCtx) {
+    const grad = pCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, "rgba(255, 224, 150, 0.72)");
+    grad.addColorStop(0.45, "rgba(255, 206, 118, 0.28)");
+    grad.addColorStop(1, "rgba(255, 198, 108, 0.0)");
+    pCtx.fillStyle = grad;
+    pCtx.fillRect(0, 0, 128, 128);
+  }
+  const poolTex = new THREE.CanvasTexture(poolCanvas);
+  const lampPoolMat = new THREE.MeshBasicMaterial({
+    map: poolTex,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const poolGeo = new THREE.PlaneGeometry(15.5, 15.5);
+  poolGeo.rotateX(-Math.PI / 2);
+  const lampPoolInst = new THREE.InstancedMesh(poolGeo, lampPoolMat, lampCoords.length);
+  lampCoords.forEach(([lx, lz], i) => {
+    dummy.position.set(lx, 0.062, lz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    lampPoolInst.setMatrixAt(i, dummy.matrix);
+  });
+  lampPoolInst.instanceMatrix.needsUpdate = true;
+  lampPoolInst.computeBoundingSphere();
+  root.add(lampPoolInst);
+
   // Reusable slim gold perimeter border + corner bollards + grounded signboard helper
   const plotBorderMat = new THREE.MeshStandardMaterial({ color: "#d4af37", roughness: 0.42, metalness: 0.56 });
   const bollGeo = new THREE.CylinderGeometry(0.22, 0.26, 1.35, 8);
@@ -412,6 +450,14 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     woodMat, darkMetalMat, 9.2, 3.1,
   );
   stadiumSign.position.set(16.5, 0, stadiumZone.cz + stadiumZone.d / 2 - 2.2);
+  stadiumSign.traverse((obj) => {
+    if (obj.isMesh && obj.material?.map) {
+      obj.material.emissive = new THREE.Color("#d9c275");
+      obj.material.emissiveMap = obj.material.map;
+      obj.material.emissiveIntensity = 0.08;
+      signEmissiveMats.push(obj.material);
+    }
+  });
   root.add(stadiumSign);
   collision.addBoxCentered(16.5, stadiumZone.cz + stadiumZone.d / 2 - 2.2, 9.4, 0.9, "p01_sign");
 
@@ -482,6 +528,16 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     }
     sign.position.set(sx, 0, sz);
     sign.rotation.y = ry;
+    if (["P03", "P04", "P05", "P09", "P10", "P14", "P15"].includes(zone.id)) {
+      sign.traverse((obj) => {
+        if (obj.isMesh && obj.material?.map) {
+          obj.material.emissive = new THREE.Color("#d9c275");
+          obj.material.emissiveMap = obj.material.map;
+          obj.material.emissiveIntensity = 0.06;
+          signEmissiveMats.push(obj.material);
+        }
+      });
+    }
     root.add(sign);
     collision.addBoxCentered(sx, sz, signW + 0.4, 0.9, `${zone.id}_sign`);
   }
@@ -512,7 +568,15 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   arch.position.set(0, 9.9, 0); arch.castShadow = !isSoftwareGl; gate.add(arch);
   const gateTex = createSignboardTexture("KERALA TUSKERS FC", "MASTER PLAN v2  ·  640m × 540m", "MAIN GATE", maxAniso);
   for (const [gz, rot] of [[1.34, 0], [-1.34, Math.PI]]) {
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(19.2, 2.15), new THREE.MeshStandardMaterial({ map: gateTex, roughness: 0.35 }));
+    const gMat = new THREE.MeshStandardMaterial({
+      map: gateTex,
+      emissive: new THREE.Color("#e8cf7a"),
+      emissiveMap: gateTex,
+      emissiveIntensity: 0.14,
+      roughness: 0.35,
+    });
+    signEmissiveMats.push(gMat);
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(19.2, 2.15), gMat);
     s.position.set(0, 9.9, gz); s.rotation.y = rot; gate.add(s);
   }
   root.add(gate);
@@ -643,6 +707,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
 
   const blockedAt = (x, z) => collision.blockedAt(x, z, 0.48);
   const resolvePlayerCollision = (x, z, radius = 0.48) => collision.resolveCircle(x, z, radius);
+  const slidePlayerMove = (ox, oz, nx, nz, radius = 0.48) => collision.slideMove(ox, oz, nx, nz, radius);
 
   const update = (dt, elapsed, sim, playerState) => {
     swayUniforms.uTime.value = elapsed;
@@ -655,16 +720,23 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   return {
     root,
     lampBulbMat,
+    lampPoolMat,
     craneBeaconMat: construction.craneBeaconMat,
     siteFloodMats: construction.siteFloodMats,
     siteFloodLight: construction.siteFloodLight,
     pressRoomWinMat: construction.pressRoomWinMat,
+    securityNightLights: living.securityNightLights || [],
+    signEmissiveMats: [...signEmissiveMats, ...(living.signEmissiveMats || [])],
     wettableMats,
+    wettableRoadMats,
     roofState: construction.roofState,
     photoWallPos: living.photoWallPos,
+    shelterBounds: living.shelterBounds,
+    isPartyActive: living.isPartyActive,
     getPatrolMarkers: living.getPatrolMarkers,
     blockedAt,
     resolvePlayerCollision,
+    slidePlayerMove,
     getZoneNameAt,
     update,
   };
