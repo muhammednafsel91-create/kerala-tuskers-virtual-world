@@ -1,7 +1,7 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js";
 const mount=document.querySelector("#world"),loading=document.querySelector("#loading");
-const scene=new THREE.Scene();scene.background=new THREE.Color("#a9c2b0");scene.fog=new THREE.FogExp2("#a9c2b0",.009);
+const scene=new THREE.Scene();scene.background=new THREE.Color("#83c5f1");scene.fog=new THREE.FogExp2("#a8cde0",.0048);
 const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,260);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;mount.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xeaf4e5,0x425c4b,2.0));const sun=new THREE.DirectionalLight(0xffe8bd,3.2);sun.position.set(-35,48,24);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-65;sun.shadow.camera.right=65;sun.shadow.camera.top=65;sun.shadow.camera.bottom=-65;scene.add(sun);
@@ -16,7 +16,33 @@ function bush(x,z,s=1){const b=mesh(new THREE.IcosahedronGeometry(.75*s,1),mater
 function label(text,x,y,z,w=10){const c=document.createElement("canvas");c.width=768;c.height=160;const g=c.getContext("2d");g.fillStyle="#14251fe8";g.fillRect(0,0,768,160);g.strokeStyle="#d2b46e";g.lineWidth=5;g.strokeRect(4,4,760,152);g.fillStyle="#f4e6bf";g.font="bold 42px Arial";g.textAlign="center";g.textBaseline="middle";g.fillText(text,384,82);const t=new THREE.CanvasTexture(c);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true}));s.position.set(x,y,z);s.scale.set(w,w*.21,1);scene.add(s)}
 // Landscape layers and a distant tree line create a finished sense of place.
 for(let i=0;i<18;i++){const h=4+(i%4)*1.4;const hill=mesh(new THREE.SphereGeometry(1,24,14),material(i%2?"#789477":"#6b896e"),-70+i*8,-1,-82-(i%3)*7,false);hill.scale.set(9,h,12)}
+
 for(let i=0;i<55;i++){const x=-78+(i%11)*15.5,z=-68+Math.floor(i/11)*10;tree(x,z,.8+(i%4)*.14)}
+// Dense tropical perimeter planting, kept outside the main walking routes.
+let seed=417;function random(){seed=(seed*16807)%2147483647;return(seed-1)/2147483646}
+for(let i=0;i<96;i++){
+  const side=i%4,along=-76+random()*152;
+  const x=side===0?-48-random()*27:side===1?48+random()*27:along;
+  const z=side===2?-72-random()*18:side===3?42+random()*18:along;
+  tree(x,z,.72+random()*.62);
+  if(i%2===0)bush(x+(random()-.5)*2,z+(random()-.5)*2,.55+random()*.55);
+}
+// Layered soft white clouds give the sky depth; slow drift keeps the world alive.
+const cloudGroups=[];
+const cloudMat=new THREE.MeshStandardMaterial({color:"#ffffff",roughness:1,transparent:true,opacity:.92});
+for(let i=0;i<13;i++){
+  const cloud=new THREE.Group();
+  const width=2.1+random()*2.8;
+  for(let j=0;j<5;j++){
+    const puff=new THREE.Mesh(new THREE.SphereGeometry(.9+random()*.5,12,9),cloudMat);
+    puff.position.set((j-2)*width*.48,random()*.38,random()*.55);
+    puff.scale.set(1.25,.52+random()*.2,.72);
+    cloud.add(puff);
+  }
+  cloud.position.set(-105+random()*210,31+random()*15,-95+random()*150);
+  scene.add(cloud);cloudGroups.push(cloud);
+}
+
 // Main grounds: clean paved approach, planted borders and entrance.
 path(0,11,7,48);path(0,-13,7,22);path(0,0,38,3);
 for(const side of [-1,1]){for(let i=0;i<8;i++){tree(side*(8.5+(i%2)*1.4),-25+i*6,.85+(i%3)*.12);bush(side*6.1,-23+i*5,.7)}}
@@ -76,7 +102,7 @@ function setStick(e){const r=stick.getBoundingClientRect(),max=32;let x=e.client
 stick.addEventListener("pointerdown",e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId);setStick(e)});stick.addEventListener("pointermove",e=>{if(e.pointerId===stickId)setStick(e)});function resetStick(){stickId=null;tf=ts=0;knob.style.transform="translate(0,0)"}stick.addEventListener("pointerup",resetStick);stick.addEventListener("pointercancel",resetStick);
 // Dedicated right-hand look zone on touch screens.
 const look=document.querySelector("#look-area");let lookId=null,lx=0,ly=0;look.addEventListener("pointerdown",e=>{lookId=e.pointerId;lx=e.clientX;ly=e.clientY;look.setPointerCapture(e.pointerId)});look.addEventListener("pointermove",e=>{if(e.pointerId!==lookId)return;yaw-=(e.clientX-lx)*.006;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-ly)*.004,-.55,.2);lx=e.clientX;ly=e.clientY});look.addEventListener("pointerup",()=>lookId=null);look.addEventListener("pointercancel",()=>lookId=null);
-const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);if(characterMixer)characterMixer.update(dt);const f=(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")||keys.has("arrowdown")?1:0)+tf;const s=(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0)+ts;const moving=Math.abs(f)+Math.abs(s)>.08;if(moving){const d=new THREE.Vector3(s,0,-f).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);player.position.addScaledVector(d,dt*10.5);player.position.x=THREE.MathUtils.clamp(player.position.x,-42,42);player.position.z=THREE.MathUtils.clamp(player.position.z,-64,35);player.rotation.y=Math.atan2(d.x,-d.z)}const phase=clock.elapsedTime*9.5;const stride=moving?Math.sin(phase)*.62:0;legs[0].rotation.x=stride;legs[1].rotation.x=-stride;arms[0].rotation.x=-stride*.65;arms[1].rotation.x=stride*.65;if(customModel){customModel.position.y=modelBaseY+(moving?Math.abs(Math.sin(phase*2))*.055:Math.sin(clock.elapsedTime*1.8)*.012);customModel.rotation.z=moving?Math.sin(phase)*.025:0;for(const item of walkBones){const wave=Math.sin(phase+(item.side==="right"?Math.PI:0));const amount=item.kind==="arm"?.48:item.kind==="lower"?.18:.62;item.bone.rotation.x=item.rest+(moving?wave*amount:0)}}const target=new THREE.Vector3(player.position.x,player.position.y+1.45,player.position.z);const offset=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(-pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(zoom);camera.position.lerp(target.clone().add(offset),.09);camera.lookAt(target);const d1=Math.hypot(player.position.x,player.position.z+43);document.querySelector("#location-name").textContent=d1<19?"FUTURE STADIUM ZONE":Math.hypot(player.position.x-24,player.position.z+8)<10?"CLUB PAVILION":"MAIN GROUNDS";renderer.render(scene,camera)}
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);for(const cloud of cloudGroups){cloud.position.x+=dt*.42;if(cloud.position.x>118)cloud.position.x=-118;}if(characterMixer)characterMixer.update(dt);const f=(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")||keys.has("arrowdown")?1:0)+tf;const s=(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0)+ts;const moving=Math.abs(f)+Math.abs(s)>.08;if(moving){const d=new THREE.Vector3(s,0,-f).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);player.position.addScaledVector(d,dt*10.5);player.position.x=THREE.MathUtils.clamp(player.position.x,-42,42);player.position.z=THREE.MathUtils.clamp(player.position.z,-64,35);player.rotation.y=Math.atan2(d.x,-d.z)}const phase=clock.elapsedTime*9.5;const stride=moving?Math.sin(phase)*.62:0;legs[0].rotation.x=stride;legs[1].rotation.x=-stride;arms[0].rotation.x=-stride*.65;arms[1].rotation.x=stride*.65;if(customModel){customModel.position.y=modelBaseY+(moving?Math.abs(Math.sin(phase*2))*.055:Math.sin(clock.elapsedTime*1.8)*.012);customModel.rotation.z=moving?Math.sin(phase)*.025:0;for(const item of walkBones){const wave=Math.sin(phase+(item.side==="right"?Math.PI:0));const amount=item.kind==="arm"?.48:item.kind==="lower"?.18:.62;item.bone.rotation.x=item.rest+(moving?wave*amount:0)}}const target=new THREE.Vector3(player.position.x,player.position.y+1.45,player.position.z);const offset=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(-pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(zoom);camera.position.lerp(target.clone().add(offset),.09);camera.lookAt(target);const d1=Math.hypot(player.position.x,player.position.z+43);document.querySelector("#location-name").textContent=d1<19?"FUTURE STADIUM ZONE":Math.hypot(player.position.x-24,player.position.z+8)<10?"CLUB PAVILION":"MAIN GROUNDS";renderer.render(scene,camera)}
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener("resize",resize);document.querySelector("#help-button").onclick=()=>document.querySelector("#help-modal").classList.remove("hidden");document.querySelector("#close-help").onclick=()=>document.querySelector("#help-modal").classList.add("hidden");document.querySelector("#help-modal").addEventListener("click",e=>{if(e.target.id==="help-modal")e.currentTarget.classList.add("hidden")});camera.position.set(0,9,20);animate();setTimeout(()=>loading.classList.add("done"),800);
 /* Welcome -> immersive play mode */
 const enterButton=document.querySelector("#enter-world");
