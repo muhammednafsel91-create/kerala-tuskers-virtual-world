@@ -4,9 +4,9 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#101b19"><title>KERALA TUSKERS FC | Virtual World</title>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.json"><link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css">
-</head>
+<style>#reload-world{border:1px solid #d5b66f;background:#d5b66f;color:#101b19;padding:12px 18px;font-weight:800;letter-spacing:.12em;border-radius:3px}#reload-world[hidden]{display:none}</style></head>
 <body>
-<div id="loading"><div class="loader-mark">KT</div><span>PREPARING YOUR WORLD</span></div>
+<div id="loading"><div class="loader-mark">KT</div><span id="loading-message">PREPARING YOUR WORLD</span><button id="reload-world" hidden>RELOAD WORLD</button></div>
 <header class="hud"><a class="brand" href="./"><span class="brand-mark">KT</span><span><strong>KERALA TUSKERS FC</strong><small>VIRTUAL WORLD</small></span></a><div class="top-actions"><button id="install-button" hidden>INSTALL APP</button><button id="fullscreen-button" aria-label="Fullscreen">⛶</button><button id="help-button">HOW TO PLAY</button></div></header>
 <main>
 <section class="intro" id="welcome-screen"><p class="eyebrow">A WORLD BUILT TOGETHER</p><h1>Welcome to the<br><em>Tuskers World.</em></h1><p class="intro-copy">Explore the club grounds. The future stadium zone is reserved for a later chapter.</p><button id="enter-world" class="enter-button">ENTER WORLD <span>→</span></button></section>
@@ -15,6 +15,9 @@
 <div class="bottom-hud"><span class="location"><b>YOUR LOCATION</b><strong id="location-name">MAIN GROUNDS</strong></span><span class="hint">MOVE · LOOK AROUND</span></div>
 </main>
 <div class="modal hidden" id="help-modal"><div class="modal-card"><button class="close" id="close-help">×</button><p class="eyebrow">CONTROLS</p><h2>Explore the grounds</h2><p><b>W A S D / Arrow keys</b> — Move</p><p><b>On-screen MOVE pad</b> — Walk on mobile</p><p><b>Drag the right side</b> — Look around</p><p><b>Scroll / pinch</b> — Zoom</p><p class="muted">Hold your phone sideways for landscape play. Left pad moves, right side looks around, and the action buttons jump or sprint.</p></div></div>
+<script>
+(()=>{const screen=document.querySelector("#loading"),message=document.querySelector("#loading-message"),retry=document.querySelector("#reload-world");const fail=()=>{if(!screen||screen.classList.contains("done"))return;message.textContent="WORLD IS TAKING LONGER TO LOAD";retry.hidden=false};retry?.addEventListener("click",()=>location.reload());setTimeout(fail,12000);window.addEventListener("error",fail);window.addEventListener("unhandledrejection",fail)})();
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module" src="./main.js"></script>
 </body></html>
