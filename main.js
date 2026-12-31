@@ -82,7 +82,26 @@ function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMa
 const enterButton=document.querySelector("#enter-world");
 enterButton?.addEventListener("click",()=>{document.body.classList.add("playing");setTimeout(()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()},380)});
 /* Fullscreen is user-triggered, as required by mobile browsers. */
-document.querySelector("#fullscreen-button")?.addEventListener("click",async()=>{try{if(!document.fullscreenElement){await document.documentElement.requestFullscreen?.()}else{await document.exitFullscreen?.()}}catch(e){console.info("Fullscreen is not available in this browser",e)}});
+const fullscreenButton=document.querySelector("#fullscreen-button");
+fullscreenButton?.addEventListener("click",async()=>{
+  try{
+    if(!document.fullscreenElement){
+      await document.documentElement.requestFullscreen?.();
+      // On supported Android browsers, switch to landscape for a wider play view.
+      try{await screen.orientation?.lock?.("landscape")}catch(e){console.info("Landscape lock is not supported here",e)}
+      fullscreenButton.textContent="⤢";
+      fullscreenButton.setAttribute("aria-label","Exit fullscreen");
+    }else{
+      await document.exitFullscreen?.();
+    }
+  }catch(e){console.info("Fullscreen is not available in this browser",e)}
+});
+document.addEventListener("fullscreenchange",()=>{
+  if(!document.fullscreenElement){
+    try{screen.orientation?.unlock?.()}catch(e){}
+    if(fullscreenButton){fullscreenButton.textContent="⛶";fullscreenButton.setAttribute("aria-label","Fullscreen landscape play")}
+  }
+});
 /* PWA install prompt */
 let installPrompt=null;const installButton=document.querySelector("#install-button");
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;installButton.hidden=false});
