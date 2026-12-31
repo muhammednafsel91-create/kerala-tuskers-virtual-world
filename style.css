@@ -29,3 +29,28 @@ body.playing .mobile-controls{bottom:calc(64px + env(safe-area-inset-bottom))}
  .intro-copy{font-size:10px}
  .mobile-controls{bottom:calc(62px + env(safe-area-inset-bottom))}
 }
+
+/* Landscape mobile game layout: left movement pad, right camera and action cluster. */
+.right-controls{position:relative;width:min(42vw,310px);height:150px;display:flex;align-items:end;justify-content:flex-end;pointer-events:none}
+.right-controls .look-area{position:absolute;inset:0 0 0 0;width:100%;height:100%;padding:0;pointer-events:auto;border-radius:18px;background:linear-gradient(135deg,#ffffff05,#ffffff00);touch-action:none}
+.action-buttons{position:absolute;right:0;bottom:0;display:flex;align-items:end;gap:12px;pointer-events:none}
+.action-button{pointer-events:auto;touch-action:none;border:1px solid #f0d99caa;border-radius:50%;color:#fff7df;font-weight:900;letter-spacing:.08em;text-shadow:0 2px 5px #000;background:radial-gradient(circle at 35% 25%,#526b55ee,#14251deF 72%);box-shadow:0 7px 22px #0008,inset 0 0 15px #fff2}
+.jump-button{width:76px;height:76px;font-size:11px}
+.sprint-button{width:58px;height:58px;font-size:8px;margin-bottom:5px}
+.action-button:active,.action-button.pressed{transform:scale(.94);background:radial-gradient(circle at 35% 25%,#b99a57,#283b2c)}
+body.playing .hud{opacity:.7}
+@media (orientation:landscape) and (max-height:600px){
+ .hud{padding:calc(5px + env(safe-area-inset-top)) 18px 5px}
+ body.playing .hud{opacity:.48}
+ .mobile-controls{bottom:calc(34px + env(safe-area-inset-bottom));padding:0 26px}
+ .stick-area{width:116px;height:116px}
+ .stick-base{width:96px;height:96px}
+ .stick-knob{width:44px;height:44px}
+ .right-controls{height:125px;width:min(36vw,280px)}
+ .jump-button{width:68px;height:68px}
+ .sprint-button{width:54px;height:54px}
+ .bottom-hud{padding:7px 20px calc(7px + env(safe-area-inset-bottom))}
+}
+@media (orientation:portrait) and (max-width:700px){
+ .right-controls{width:44vw;height:132px}
+}
