@@ -14,6 +14,7 @@ import {
 import { buildConstructionZone, buildSignboard } from "./construction.js";
 import { buildRainAndDrainage } from "./rainfx.js";
 import { buildLivingCampus } from "./livingCampus.js";
+import { buildWayfindingSignposts } from "./wayfinding.js";
 import { createCollisionWorld } from "./collision.js";
 
 function createRng(seed = 5055) {
@@ -638,6 +639,8 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   lCanopyInst.computeBoundingSphere();
   root.add(lTrunkInst, lCanopyInst);
 
+  buildWayfindingSignposts(root, { darkMetalMat, goldMat, isSoftwareGl, maxAniso, collision });
+
   const blockedAt = (x, z) => collision.blockedAt(x, z, 0.48);
   const resolvePlayerCollision = (x, z, radius = 0.48) => collision.resolveCircle(x, z, radius);
 
@@ -659,6 +662,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     wettableMats,
     roofState: construction.roofState,
     photoWallPos: living.photoWallPos,
+    getPatrolMarkers: living.getPatrolMarkers,
     blockedAt,
     resolvePlayerCollision,
     getZoneNameAt,

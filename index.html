@@ -41,6 +41,14 @@
   </button>
 </div>
 
+<div id="gps-pill" class="gps-pill" hidden aria-live="polite">
+  <span id="gps-arrow" class="gps-arrow" aria-hidden="true">
+    <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.5l5 12-5-2.8-5 2.8z"/></svg>
+  </span>
+  <span id="gps-text">Fan Plaza · 0 m</span>
+  <button id="gps-clear" class="gps-clear" type="button" aria-label="Clear GPS waypoint">×</button>
+</div>
+
 <main>
   <section class="intro" id="welcome-screen">
     <p class="eyebrow">A WORLD BUILT TOGETHER</p>
@@ -50,6 +58,11 @@
   </section>
 
   <div id="world" aria-label="Interactive 3D Kerala Tuskers FC club campus"></div>
+
+  <button id="minimap-btn" class="minimap-btn" type="button" aria-label="Open full campus map">
+    <canvas id="minimap-canvas" width="196" height="196"></canvas>
+    <span class="minimap-tag">MAP</span>
+  </button>
 
   <div class="mobile-controls">
     <div class="stick-area" id="stick-area">
@@ -83,6 +96,39 @@
     <p><b>SPRINT / Shift · JUMP / Space</b> — Run faster and jump</p>
     <p><b>Speaker icon</b> — Toggle optional rain, wind &amp; thunder audio ambience</p>
     <p class="muted">Turn your phone sideways for wide landscape play. Time, Kerala monsoon weather, drainage, stadium lighting, and retractable roof run automatically in real time.</p>
+  </div>
+</div>
+
+<div class="modal hidden" id="map-modal" role="dialog" aria-modal="true" aria-label="Interactive KTFC Campus Map">
+  <div class="map-card">
+    <button class="close" id="close-map" type="button" aria-label="Close map">×</button>
+    <div class="map-head">
+      <p class="eyebrow">MASTER PLAN v2 · 640M × 540M</p>
+      <h2>Campus Map &amp; Quick Travel</h2>
+      <div class="map-legend">
+        <span><i style="background:#d4af37"></i>Core</span>
+        <span><i style="background:#3da37d"></i>South</span>
+        <span><i style="background:#4fa3d9"></i>West</span>
+        <span><i style="background:#d98a4a"></i>East</span>
+        <span><i style="background:#62b5a8"></i>North</span>
+      </div>
+    </div>
+    <div class="map-canvas-wrap">
+      <canvas id="fullmap-canvas"></canvas>
+    </div>
+    <div class="map-selected-card" id="map-selected-card" hidden>
+      <div class="map-sel-info">
+        <span class="map-sel-code" id="map-sel-code">P01</span>
+        <div>
+          <strong id="map-sel-title">MAIN STADIUM ZONE</strong>
+          <small id="map-sel-meta">CORE · 0 m away</small>
+        </div>
+      </div>
+      <div class="map-sel-actions">
+        <button id="map-go-now" class="map-act-btn primary" type="button">GO NOW</button>
+        <button id="map-set-gps" class="map-act-btn" type="button">SET GPS</button>
+      </div>
+    </div>
   </div>
 </div>
 

@@ -1985,10 +1985,18 @@ export function buildLivingCampus(
     }
   };
 
+  const getPatrolMarkers = () =>
+    patrolSuvs.map((s) => ({
+      x: s.root.position.x,
+      z: s.root.position.z,
+      responding: s.responding,
+    }));
+
   return {
     blockedAt,
     photoWallPos,
     isPartyActive: () => partyState.active,
+    getPatrolMarkers,
     update,
   };
 }

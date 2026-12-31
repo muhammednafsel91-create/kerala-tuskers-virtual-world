@@ -4,6 +4,7 @@ import { createLightingAndWeather, formatGameTime } from "./src/environment.js";
 import { createWeatherAudio } from "./src/audio.js";
 import { buildCampus } from "./src/campus.js";
 import { createPlayer } from "./src/player.js";
+import { createCampusNavigation } from "./src/navigation.js";
 
 // Detect software WebGL (SwiftShader/llvmpipe) to scale rendering cost only — never scene content.
 const isSoftwareGl = (() => {
@@ -57,6 +58,21 @@ const weatherAudio = createWeatherAudio();
 const env = createLightingAndWeather(scene, { isSoftwareGl, isMobile, weatherAudio });
 const campus = buildCampus(scene, renderer, { isMobile, isSoftwareGl });
 const player = createPlayer(scene);
+const campusNav = createCampusNavigation({
+  onFastTravel(tx, tz) {
+    const clampedX = THREE.MathUtils.clamp(tx, -314, 314);
+    const clampedZ = THREE.MathUtils.clamp(tz, -284, 245);
+    const safe = campus.resolvePlayerCollision(clampedX, clampedZ, 0.42);
+    player.group.position.set(safe.x, 0.04, safe.z);
+    jumpVelocity = 0;
+    onGround = true;
+    const locText = campus.getZoneNameAt(safe.x, safe.z);
+    if (locationEl) {
+      lastLocationText = locText;
+      locationEl.textContent = locText;
+    }
+  },
+});
 
 // -----------------------------------------------------------------------------
 // Camera Presets & Third-Person Action-Game Controls
@@ -471,6 +487,14 @@ function tick() {
       photoBtn.hidden = !(isPlaying && distWall <= 12.5);
     }
   }
+
+  campusNav.update(
+    dt,
+    elapsed,
+    player.group.position,
+    camYaw,
+    campus.getPatrolMarkers ? campus.getPatrolMarkers() : [],
+  );
 
   renderer.render(scene, camera);
 
