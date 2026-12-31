@@ -101,7 +101,9 @@ const knob = document.querySelector("#stick-knob");
 const statusTimeEl = document.querySelector("#status-time");
 const statusWeatherEl = document.querySelector("#status-weather");
 const statusWeatherIconEl = document.querySelector("#status-weather-icon");
+const statusRoofEl = document.querySelector("#status-roof");
 const audioToggleBtn = document.querySelector("#audio-toggle");
+const photoBtn = document.querySelector("#photo-button");
 
 // -----------------------------------------------------------------------------
 // Full-Screen Drag-to-Rotate + Two-Finger Pinch-to-Zoom (works anywhere on open canvas)
@@ -266,6 +268,30 @@ audioToggleBtn?.addEventListener("click", (e) => {
   );
 });
 
+let photoToastTimer = 0;
+photoBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  try {
+    renderer.render(scene, camera);
+    const dataUrl = renderer.domElement.toDataURL("image/png");
+    const link = document.createElement("a");
+    link.href = dataUrl;
+    link.download = "ktfc-fan-plaza-photo.png";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    photoBtn.textContent = "SAVED!";
+    photoBtn.classList.add("saved");
+    window.clearTimeout(photoToastTimer);
+    photoToastTimer = window.setTimeout(() => {
+      photoBtn.textContent = "TAKE PHOTO";
+      photoBtn.classList.remove("saved");
+    }, 1600);
+  } catch {
+    // Ignore restricted capture environments
+  }
+});
+
 window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (k === " ") {
@@ -289,6 +315,7 @@ let lastLocationText = "";
 let lastTimeText = "";
 let lastWeatherText = "";
 let lastWeatherId = "";
+let lastRoofText = "";
 
 function afterDraw(cb) {
   const gl = renderer.getContext();
@@ -427,6 +454,21 @@ function tick() {
     if (statusWeatherIconEl && weatherId !== lastWeatherId) {
       lastWeatherId = weatherId;
       statusWeatherIconEl.setAttribute("data-weather", weatherId);
+    }
+
+    const rawRoof = campus.roofState?.status || "OPEN";
+    const roofText = `Roof: ${rawRoof.charAt(0)}${rawRoof.slice(1).toLowerCase()}`;
+    if (statusRoofEl && roofText !== lastRoofText) {
+      lastRoofText = roofText;
+      statusRoofEl.textContent = roofText;
+    }
+
+    if (photoBtn && campus.photoWallPos) {
+      const distWall = Math.hypot(
+        player.group.position.x - campus.photoWallPos.x,
+        player.group.position.z - campus.photoWallPos.z,
+      );
+      photoBtn.hidden = !(isPlaying && distWall <= 12.5);
     }
   }
 

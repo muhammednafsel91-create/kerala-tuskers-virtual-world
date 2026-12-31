@@ -3,7 +3,12 @@ import {
   createSecurityDecalTexture,
   createAlertBadgeTexture,
   createSponsorWallTexture,
-  createAmberGlowTexture,
+  createRedGlowTexture,
+  createBlueGlowTexture,
+  createStageLedTexture,
+  createStatsBoardTexture,
+  createSecurityOfficeSignTexture,
+  createHelpDeskTexture,
 } from "./textures.js";
 
 function dampAngle(current, target, lambda, dt) {
@@ -225,7 +230,8 @@ function createVehicle({
   style = "sedan",
   isSecurity = false,
   securityDecalTex = null,
-  amberGlowTex = null,
+  redGlowTex = null,
+  blueGlowTex = null,
   headlightMat,
   taillightMat,
   isSoftwareGl = false,
@@ -309,10 +315,11 @@ function createVehicle({
     wheels.push(wg);
   }
 
-  // KTFC SECURITY tactical trim, decals, continuous amber/gold roof lightbar & ground glow
-  let amberMatL = null;
-  let amberMatR = null;
-  let glowMat = null;
+  // KTFC SECURITY tactical trim, decals, alternating flashing RED & BLUE emergency roof beacons & ground glow
+  let redMatL = null;
+  let blueMatR = null;
+  let redGlowMat = null;
+  let blueGlowMat = null;
   let beaconLight = null;
   if (isSecurity) {
     const hoodTrim = new THREE.Mesh(new THREE.BoxGeometry(w - 0.24, 0.04, 1.12), goldMat);
@@ -337,47 +344,60 @@ function createVehicle({
     );
     barBase.position.set(0, groundClear + bodyH + cabH + 0.02, 0.14);
     root.add(barBase);
-    amberMatL = new THREE.MeshStandardMaterial({
-      color: "#ffb627",
-      emissive: new THREE.Color("#ffae19"),
+    redMatL = new THREE.MeshStandardMaterial({
+      color: "#ff2424",
+      emissive: new THREE.Color("#ff1f1f"),
       emissiveIntensity: 2.6,
       roughness: 0.18,
     });
-    amberMatR = new THREE.MeshStandardMaterial({
-      color: "#ffd966",
-      emissive: new THREE.Color("#ffcf33"),
-      emissiveIntensity: 0.4,
+    blueMatR = new THREE.MeshStandardMaterial({
+      color: "#1f75ff",
+      emissive: new THREE.Color("#1f75ff"),
+      emissiveIntensity: 0.35,
       roughness: 0.18,
     });
-    const lPod = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.12, 0.26), amberMatL);
+    const lPod = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.12, 0.26), redMatL);
     lPod.position.set(-0.36, groundClear + bodyH + cabH + 0.10, 0.14);
     root.add(lPod);
-    const rPod = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.12, 0.26), amberMatR);
+    const rPod = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.12, 0.26), blueMatR);
     rPod.position.set(0.36, groundClear + bodyH + cabH + 0.10, 0.14);
     root.add(rPod);
 
-    if (amberGlowTex) {
-      glowMat = new THREE.MeshBasicMaterial({
-        map: amberGlowTex,
+    if (redGlowTex) {
+      redGlowMat = new THREE.MeshBasicMaterial({
+        map: redGlowTex,
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        opacity: 0.2,
+        opacity: 0.18,
       });
-      const glowDisc = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 8.2), glowMat);
-      glowDisc.rotation.x = -Math.PI / 2;
-      glowDisc.position.set(0, 0.048, 0.14);
-      root.add(glowDisc);
+      const glowDiscL = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 7.6), redGlowMat);
+      glowDiscL.rotation.x = -Math.PI / 2;
+      glowDiscL.position.set(-0.9, 0.048, 0.14);
+      root.add(glowDiscL);
+    }
+    if (blueGlowTex) {
+      blueGlowMat = new THREE.MeshBasicMaterial({
+        map: blueGlowTex,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        opacity: 0.18,
+      });
+      const glowDiscR = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 7.6), blueGlowMat);
+      glowDiscR.rotation.x = -Math.PI / 2;
+      glowDiscR.position.set(0.9, 0.049, 0.14);
+      root.add(glowDiscR);
     }
 
     if (!isSoftwareGl) {
-      beaconLight = new THREE.PointLight("#ffb326", 1.2, 16, 1.8);
-      beaconLight.position.set(0, 2.35, 0.14);
+      beaconLight = new THREE.PointLight("#ff2424", 1.1, 18, 1.8);
+      beaconLight.position.set(0, 2.38, 0.14);
       root.add(beaconLight);
     }
   }
 
-  return { root, bodyMat, wheels, amberMatL, amberMatR, glowMat, beaconLight };
+  return { root, bodyMat, wheels, isSecurity, style, halfLen: len / 2, redMatL, blueMatR, redGlowMat, blueGlowMat, beaconLight };
 }
 
 /**
@@ -410,7 +430,8 @@ export function buildLivingCampus(
   const stageLightMat = new THREE.MeshStandardMaterial({
     color: "#fff8e8", emissive: new THREE.Color("#ffd97d"), emissiveIntensity: 0.16, roughness: 0.2,
   });
-  const amberGlowTex = createAmberGlowTexture();
+  const redGlowTex = createRedGlowTexture();
+  const blueGlowTex = createBlueGlowTexture();
 
   // ---------------------------------------------------------------------------
   // 1. Walled Parking Lot (x ∈ [-58..-10], z ∈ [64..130]) + Exact 20-Bay Grid (2.75m x 5.45m)
@@ -459,10 +480,10 @@ export function buildLivingCampus(
     c.position.set(px, 1.76, pz); group.add(c);
   }
 
-  // Exact 1:1 metric stalls (~2.75m x 5.45m) along central E-W aisle (z = 88)
+  // Exact 1:1 metric 16 perpendicular stalls (8 per bank, ~2.75m x 5.45m) along central E-W aisle (z = 88)
   const STALL_W = 2.75;
   const STALL_L = 5.45;
-  const STALL_XS = [-18.0, -21.2, -24.4, -27.6, -30.8, -34.0, -37.2, -40.4, -43.6, -46.8];
+  const STALL_XS = [-18.0, -21.2, -24.4, -27.6, -30.8, -34.0, -37.2, -40.4];
   const PARKING_BAYS = [];
   for (const bx of STALL_XS) {
     PARKING_BAYS.push({ x: bx, z: 76.8, heading: Math.PI, bank: "N", occupiedBy: null });
@@ -557,55 +578,212 @@ export function buildLivingCampus(
   const gateCenter = new THREE.Vector3(-10, 0, 88);
 
   // ---------------------------------------------------------------------------
-  // 2. Clean Fan Plaza Event Stage, Meeting Pavilion & Sponsor Photo Wall
+  // 2. Fan Plaza: Large Open-Air LED Concert Stage, Live Stats Board & Photo Wall
+  //    (Pavilion/Gazebo completely removed!)
   // ---------------------------------------------------------------------------
   const stage = new THREE.Group();
   stage.position.set(34, 0, 80);
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(15, 0.85, 9.2), darkMetalMat);
-  deck.position.y = 0.425; deck.castShadow = !isSoftwareGl; deck.receiveShadow = true; stage.add(deck);
-  const deckTrim = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.14, 9.4), goldMat);
-  deckTrim.position.y = 0.82; stage.add(deckTrim);
-  for (const [tx, tz] of [[-7, -4.1], [7, -4.1], [-7, 4.1], [7, 4.1]]) {
-    const col = new THREE.Mesh(new THREE.BoxGeometry(0.28, 5.4, 0.28), darkMetalMat);
-    col.position.set(tx, 3.5, tz); col.castShadow = !isSoftwareGl; stage.add(col);
+
+  // Raised black & gold platform deck (18m x 9.6m, height 1.0m)
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(18, 1.0, 9.6), darkMetalMat);
+  deck.position.y = 0.5; deck.castShadow = !isSoftwareGl; deck.receiveShadow = true; stage.add(deck);
+  const deckTrim = new THREE.Mesh(new THREE.BoxGeometry(18.24, 0.14, 9.84), goldMat);
+  deckTrim.position.y = 0.96; stage.add(deckTrim);
+
+  // Front access steps
+  for (const sx of [-5.8, 5.8]) {
+    for (let st = 0; st < 3; st++) {
+      const stepMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, 0.25, 0.45 + (2 - st) * 0.35),
+        st % 2 === 0 ? darkMetalMat : goldMat,
+      );
+      stepMesh.position.set(sx, 0.125 + st * 0.28, 4.95 + (2 - st) * 0.22);
+      stepMesh.receiveShadow = true;
+      stage.add(stepMesh);
+    }
   }
-  const roofFrame = new THREE.Mesh(new THREE.BoxGeometry(15.4, 0.34, 9.6), darkMetalMat);
-  roofFrame.position.y = 6.2; roofFrame.castShadow = !isSoftwareGl; stage.add(roofFrame);
-  for (const lx of [-5, -1.6, 1.6, 5]) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.18, 0.22), stageLightMat);
-    bar.position.set(lx, 5.95, 4.1); stage.add(bar);
+
+  // Open steel side lighting truss towers + overhead front light truss bridge (NO solid roof box!)
+  const trussMat = new THREE.MeshStandardMaterial({ color: "#2d3338", roughness: 0.34, metalness: 0.84 });
+  for (const side of [-1, 1]) {
+    const tx = side * 8.6;
+    for (const tz of [-4.1, 4.1]) {
+      for (const ox of [-0.22, 0.22]) {
+        for (const oz of [-0.22, 0.22]) {
+          const chord = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 7.6, 6), trussMat);
+          chord.position.set(tx + ox, 4.8, tz + oz);
+          chord.castShadow = !isSoftwareGl;
+          stage.add(chord);
+        }
+      }
+      for (let ry = 1.6; ry <= 8.2; ry += 1.2) {
+        const ring = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.06, 0.52), trussMat);
+        ring.position.set(tx, ry, tz);
+        stage.add(ring);
+      }
+    }
+    // Tall line-array speaker stack suspended from side wing
+    for (let sp = 0; sp < 5; sp++) {
+      const cab = new THREE.Mesh(
+        new THREE.BoxGeometry(1.15, 0.48, 0.72),
+        new THREE.MeshStandardMaterial({ color: "#121517", roughness: 0.6, metalness: 0.25 }),
+      );
+      cab.position.set(side * 8.0, 5.2 - sp * 0.56, 3.2);
+      cab.rotation.x = 0.06 + sp * 0.04;
+      cab.castShadow = !isSoftwareGl;
+      stage.add(cab);
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.34, 0.05), goldMat);
+      grille.position.set(side * 8.0, 5.2 - sp * 0.56, 3.57);
+      stage.add(grille);
+    }
   }
-  const backdrop = new THREE.Mesh(
-    new THREE.BoxGeometry(14.2, 4.2, 0.25),
-    new THREE.MeshStandardMaterial({ color: "#14201c", roughness: 0.72 }),
-  );
-  backdrop.position.set(0, 2.95, -4.1); stage.add(backdrop);
+  // Open overhead lighting bridge connecting the front truss towers
+  for (const oy of [8.25, 8.75]) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(17.7, 0.14, 0.14), trussMat);
+    beam.position.set(0, oy, 4.1);
+    stage.add(beam);
+  }
+  for (let bx = -7.6; bx <= 7.6; bx += 1.9) {
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.08), trussMat);
+    strut.position.set(bx, 8.5, 4.1);
+    stage.add(strut);
+  }
+
+  // 4 angled stage wedge monitors along front edge
+  for (const mx of [-5.2, -1.8, 1.8, 5.2]) {
+    const mon = new THREE.Mesh(
+      new THREE.BoxGeometry(1.05, 0.36, 0.58),
+      new THREE.MeshStandardMaterial({ color: "#16191b", roughness: 0.72 }),
+    );
+    mon.position.set(mx, 1.18, 4.05);
+    mon.rotation.x = -0.32;
+    stage.add(mon);
+  }
+
+  // Giant glowing LED Backdrop Wall displaying "KERALA TUSKERS FC"
+  const ledWall = createStageLedTexture(maxAniso);
+  const ledWallMat = new THREE.MeshStandardMaterial({
+    map: ledWall.texture,
+    emissive: new THREE.Color("#f0d47a"),
+    emissiveMap: ledWall.texture,
+    emissiveIntensity: 0.55,
+    roughness: 0.25,
+    metalness: 0.12,
+  });
+  const ledBackFrame = new THREE.Mesh(new THREE.BoxGeometry(16.8, 6.2, 0.34), darkMetalMat);
+  ledBackFrame.position.set(0, 4.15, -4.1);
+  ledBackFrame.castShadow = !isSoftwareGl;
+  stage.add(ledBackFrame);
+  const ledFace = new THREE.Mesh(new THREE.PlaneGeometry(16.4, 5.8), ledWallMat);
+  ledFace.position.set(0, 4.15, -3.91);
+  stage.add(ledFace);
+
+  // Sweeping colored stage spotlights (cones/beams + emissive fixtures + soft party point light)
+  const beamColors = ["#e840ac", "#ffd454", "#38d6ff"];
+  const partySpotBeams = [];
+  const partyBulbMats = [];
+  for (let i = 0; i < 3; i++) {
+    const bx = (i - 1) * 5.2;
+    const bulbMat = new THREE.MeshStandardMaterial({
+      color: beamColors[i],
+      emissive: new THREE.Color(beamColors[i]),
+      emissiveIntensity: 0.2,
+      roughness: 0.15,
+    });
+    partyBulbMats.push(bulbMat);
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 0.28), darkMetalMat);
+    housing.position.set(bx, 8.1, 4.1);
+    stage.add(housing);
+    const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.14), bulbMat);
+    lens.position.set(bx, 7.98, 4.1);
+    lens.rotation.x = Math.PI / 2;
+    stage.add(lens);
+
+    const beamPivot = new THREE.Group();
+    beamPivot.position.set(bx, 8.0, 4.1);
+    const coneGeo = new THREE.ConeGeometry(2.8, 12.5, 16, 1, true);
+    coneGeo.translate(0, -6.25, 0);
+    const coneMat = new THREE.MeshBasicMaterial({
+      color: beamColors[i],
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    const cone = new THREE.Mesh(coneGeo, coneMat);
+    beamPivot.add(cone);
+    stage.add(beamPivot);
+    partySpotBeams.push({ pivot: beamPivot, mat: coneMat, phase: i * 2.1 });
+  }
+  const partyPointLight = !isSoftwareGl ? new THREE.PointLight("#ffd454", 0, 32, 1.5) : null;
+  if (partyPointLight) {
+    partyPointLight.position.set(0, 6.2, 5.5);
+    stage.add(partyPointLight);
+  }
+  for (const lx of [-6.8, -3.4, 0, 3.4, 6.8]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.16, 0.22), stageLightMat);
+    bar.position.set(lx, 8.05, 4.35);
+    stage.add(bar);
+  }
+
   group.add(stage);
-  wallObstacles.push({ minX: 26.2, maxX: 41.8, minZ: 75.0, maxZ: 85.0 });
-  collision?.addBox(26.5, 75.4, 41.5, 84.6, "event_stage");
+  wallObstacles.push({ minX: 24.7, maxX: 43.3, minZ: 74.8, maxZ: 85.4 });
+  collision?.addBox(24.9, 75.1, 43.1, 84.9, "concert_stage");
 
-  const pavilion = new THREE.Group();
-  pavilion.position.set(34, 0, 114);
-  const pPad = new THREE.Mesh(new THREE.BoxGeometry(14, 0.18, 9.6), concreteMat);
-  pPad.position.y = 0.09; pPad.receiveShadow = true; pavilion.add(pPad);
-  for (const [tx, tz] of [[-6.4, -4.2], [6.4, -4.2], [-6.4, 4.2], [6.4, 4.2]]) {
-    const col = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.9, 0.32), woodMat);
-    col.position.set(tx, 2.05, tz); col.castShadow = !isSoftwareGl; pavilion.add(col);
-    collision?.addCircle(34 + tx, 114 + tz, 0.35, "pavilion_pillar");
+  // Digital LED Live Stats Board in Fan Plaza (fetches ./data.json with safe defaults)
+  const statsBoardTex = createStatsBoardTexture(maxAniso);
+  const statsBoardGroup = new THREE.Group();
+  statsBoardGroup.position.set(46, 0, 108);
+  statsBoardGroup.rotation.y = -Math.PI * 0.65;
+  for (const px of [-2.4, 2.4]) {
+    const footing = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.28, 0.7), darkMetalMat);
+    footing.position.set(px, 0.14, 0); statsBoardGroup.add(footing);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.8, 0.24), darkMetalMat);
+    post.position.set(px, 2.4, 0); post.castShadow = !isSoftwareGl; statsBoardGroup.add(post);
   }
-  const pRoof = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.28, 10.6), darkMetalMat);
-  pRoof.position.y = 4.1; pRoof.castShadow = !isSoftwareGl; pavilion.add(pRoof);
-  const pRoofGold = new THREE.Mesh(new THREE.BoxGeometry(15.36, 0.09, 10.76), goldMat);
-  pRoofGold.position.y = 4.28; pavilion.add(pRoofGold);
-  for (const bz of [-2.2, 2.2]) {
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.44, 0.72), woodMat);
-    bench.position.set(0, 0.4, bz); pavilion.add(bench);
-    collision?.addBoxCentered(34, 114 + bz, 7.2, 0.76, "pavilion_bench");
+  const sbCabinet = new THREE.Mesh(new THREE.BoxGeometry(6.6, 4.3, 0.34), darkMetalMat);
+  sbCabinet.position.y = 3.55; sbCabinet.castShadow = !isSoftwareGl; statsBoardGroup.add(sbCabinet);
+  const sbTrim = new THREE.Mesh(new THREE.BoxGeometry(6.78, 4.46, 0.24), goldMat);
+  sbTrim.position.y = 3.55; statsBoardGroup.add(sbTrim);
+  const sbMat = new THREE.MeshStandardMaterial({
+    map: statsBoardTex.texture,
+    emissive: new THREE.Color("#d9c275"),
+    emissiveMap: statsBoardTex.texture,
+    emissiveIntensity: 0.48,
+    roughness: 0.22,
+  });
+  for (const [sz, srot] of [[0.19, 0], [-0.19, Math.PI]]) {
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 4.0), sbMat);
+    face.position.set(0, 3.55, sz); face.rotation.y = srot; statsBoardGroup.add(face);
   }
-  group.add(pavilion);
+  group.add(statsBoardGroup);
+  collision?.addBoxCentered(46, 108, 4.8, 4.8, "stats_board");
 
+  // Fetch ./data.json asynchronously with safe built-in defaults
+  const defaultStats = {
+    day: 4,
+    audienceFund: "₹1,45,500",
+    mysterySponsor: "₹100 Cr",
+    squad: "25/25",
+    updatedLabel: "KTFC LIVE CAMPUS FEED",
+  };
+  statsBoardTex.draw(defaultStats);
+  if (typeof fetch === "function") {
+    fetch("./data.json", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data === "object") {
+          statsBoardTex.draw({ ...defaultStats, ...data });
+        }
+      })
+      .catch(() => {});
+  }
+
+  // Sponsor Photo Wall (preserved at (20, 0, 67.5) with PNG capture support)
+  const photoWallPos = { x: 20, z: 67.5 };
   const photoWall = new THREE.Group();
-  photoWall.position.set(20, 0, 67.5);
+  photoWall.position.set(photoWallPos.x, 0, photoWallPos.z);
   const pwBase = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.26, 0.72), darkMetalMat);
   pwBase.position.y = 0.13; photoWall.add(pwBase);
   const pwFrame = new THREE.Mesh(new THREE.BoxGeometry(9.6, 3.4, 0.28), darkMetalMat);
@@ -617,7 +795,47 @@ export function buildLivingCampus(
     face.position.set(0, 1.85, pz); face.rotation.y = rot; photoWall.add(face);
   }
   group.add(photoWall);
-  collision?.addBoxCentered(20, 67.5, 9.8, 0.85, "sponsor_photo_wall");
+  collision?.addBoxCentered(photoWallPos.x, photoWallPos.z, 9.8, 0.85, "sponsor_photo_wall");
+
+  // KTFC Security Office & Complaints Building near Main Gate / Parking Lot edge (-20, 0, 140)
+  const secOffice = new THREE.Group();
+  secOffice.position.set(-20, 0, 140);
+  const secApron = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.1, 8.6), concreteMat);
+  secApron.position.set(0, 0.05, -0.8); secApron.receiveShadow = true; secOffice.add(secApron);
+  const secBody = new THREE.Mesh(new THREE.BoxGeometry(10.2, 3.8, 5.8), darkMetalMat);
+  secBody.position.set(0, 1.9, 0); secBody.castShadow = !isSoftwareGl; secBody.receiveShadow = true; secOffice.add(secBody);
+  const secGlass = new THREE.Mesh(new THREE.BoxGeometry(9.0, 2.2, 0.18), boothWinMat);
+  secGlass.position.set(0, 1.9, -2.92); secOffice.add(secGlass);
+  const secRoof = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.3, 6.8), darkMetalMat);
+  secRoof.position.set(0, 3.95, -0.1); secRoof.castShadow = !isSoftwareGl; secOffice.add(secRoof);
+  const secRoofTrim = new THREE.Mesh(new THREE.BoxGeometry(11.16, 0.1, 6.96), goldMat);
+  secRoofTrim.position.set(0, 4.14, -0.1); secOffice.add(secRoofTrim);
+
+  // Roof fascia sign: "KTFC SECURITY OFFICE & COMPLAINTS"
+  const secSignTex = createSecurityOfficeSignTexture(maxAniso);
+  const secSignMat = new THREE.MeshStandardMaterial({
+    map: secSignTex, emissive: new THREE.Color("#d9c275"), emissiveMap: secSignTex, emissiveIntensity: 0.4, roughness: 0.32,
+  });
+  const secSign = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 1.65), secSignMat);
+  secSign.position.set(0, 4.95, -2.8); secSign.rotation.y = Math.PI; secOffice.add(secSign);
+  const secSignBack = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 1.65), secSignMat);
+  secSignBack.position.set(0, 4.95, -2.62); secOffice.add(secSignBack);
+
+  // Front Complaints / Help Desk Counter clearly labeled
+  const helpDesk = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.08, 0.9), darkMetalMat);
+  helpDesk.position.set(0, 0.59, -3.55); helpDesk.castShadow = !isSoftwareGl; secOffice.add(helpDesk);
+  const helpTop = new THREE.Mesh(new THREE.BoxGeometry(4.55, 0.08, 1.02), goldMat);
+  helpTop.position.set(0, 1.16, -3.55); secOffice.add(helpTop);
+  const helpSignTex = createHelpDeskTexture(maxAniso);
+  const helpSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.2, 0.92),
+    new THREE.MeshStandardMaterial({ map: helpSignTex, emissive: new THREE.Color("#d4af37"), emissiveMap: helpSignTex, emissiveIntensity: 0.25, roughness: 0.35 }),
+  );
+  helpSign.position.set(0, 0.62, -4.02); helpSign.rotation.y = Math.PI; secOffice.add(helpSign);
+
+  group.add(secOffice);
+  wallObstacles.push({ minX: -25.4, maxX: -14.6, minZ: 135.8, maxZ: 143.2 });
+  collision?.addBox(-25.2, 136.0, -14.8, 143.0, "security_office");
 
   // 2 Main Campus Gate Security Booths + 2 Standing KTFC Security Guards (1.75m, solid actor collision!)
   for (const side of [-1, 1]) {
@@ -674,10 +892,10 @@ export function buildLivingCampus(
   const fleetDefs = [
     { color: "#c4ccd4", style: "sedan", initMode: "APPROACH", z: 152, bayIdx: 0 },
     { color: "#1f3c63", style: "sedan", initMode: "PARKED", bayIdx: 1 },
-    { color: "#70242a", style: "suv", initMode: "PARKED", bayIdx: 12 },
+    { color: "#70242a", style: "suv", initMode: "PARKED", bayIdx: 10 },
     { color: "#e8eae6", style: "sedan", initMode: "EXIT_HIGHWAY", z: 148, bayIdx: null },
-    { color: "#274a38", style: "suv", initMode: "APPROACH", z: 245, bayIdx: 5 },
-    { color: "#59626a", style: "sedan", initMode: "PARKED", bayIdx: 4 },
+    { color: "#274a38", style: "suv", initMode: "APPROACH", z: 245, bayIdx: 4 },
+    { color: "#59626a", style: "sedan", initMode: "PARKED", bayIdx: 3 },
   ];
 
   const civCars = fleetDefs.map((def, idx) => {
@@ -759,7 +977,8 @@ export function buildLivingCampus(
       style: "suv",
       isSecurity: true,
       securityDecalTex,
-      amberGlowTex,
+      redGlowTex,
+      blueGlowTex,
       headlightMat: vehicleHeadlightMat,
       taillightMat: vehicleTaillightMat,
       isSoftwareGl,
@@ -884,11 +1103,22 @@ export function buildLivingCampus(
 
   const argState = {
     active: false,
-    timerUntilNext: 32 + Math.random() * 14,
+    escorting: false,
+    timerUntilNext: 120 + Math.random() * 60, // Every ~2-3 minutes
     pair: [0, 2],
     scenePos: new THREE.Vector3(20, 0.04, 96),
     assignedSuv: null,
   };
+
+  // Automatic Fan Base Party scheduler (every 2-3 in-game days on clear/dry evenings 18:30-22:30)
+  const partyState = {
+    active: false,
+    lastPartyDay: -10,
+    cooldownDays: 2,
+    lastLedRedraw: -1,
+  };
+  const SECURITY_OFFICE_WAYPOINT = new THREE.Vector3(2.4, 0.04, 136.5);
+  const SECURITY_OFFICE_DROP = new THREE.Vector3(-14.8, 0.04, 134.8);
 
   // ---------------------------------------------------------------------------
   // 6. Multi-Person Media Crews (8 Press/Interviewee NPCs — 1.75m, solid collision!)
@@ -902,7 +1132,7 @@ export function buildLivingCampus(
     }
     group.add(m.root);
     collision?.addDynamicCircle(() => m.root.position, 0.42, `media_${role}`);
-    mediaPeople.push({ ...m, baseYaw: m.root.rotation.y, phase: Math.random() * Math.PI * 2 });
+    mediaPeople.push({ ...m, baseYaw: m.root.rotation.y, curYaw: m.root.rotation.y, phase: Math.random() * Math.PI * 2 });
   };
 
   // Crew 1 — Main Stadium Plot Signboard (2-person on clear open ground away from red-white barricade!)
@@ -962,14 +1192,16 @@ export function buildLivingCampus(
     }
   }
 
-  const isPointInFront = (vehPos, headingY, targetPos, maxDist = 7.2, halfConeDot = 0.55) => {
+  // Narrow forward bumper cone ONLY: forwardDist ∈ [0.5m, 4.5m] from front bumper AND |lateralDist| < 1.35m
+  const isPedestrianBlockingBumper = (vehPos, moveYaw, targetPos, halfLen = 2.3) => {
     if (!targetPos) return false;
     const dx = targetPos.x - vehPos.x;
     const dz = targetPos.z - vehPos.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist > maxDist || dist < 0.1) return false;
-    const fx = Math.sin(headingY), fz = Math.cos(headingY);
-    return (dx * fx + dz * fz) / dist > halfConeDot;
+    const fx = Math.sin(moveYaw), fz = Math.cos(moveYaw);
+    const rx = Math.cos(moveYaw), rz = -Math.sin(moveYaw);
+    const fwd = dx * fx + dz * fz - halfLen;
+    const lat = Math.abs(dx * rx + dz * rz);
+    return fwd >= 0.5 && fwd <= 4.5 && lat < 1.35;
   };
 
   const isOtherVehicleAhead = (self, moveYaw, maxDist = 9.5) => {
@@ -1009,7 +1241,49 @@ export function buildLivingCampus(
     vehicleHeadlightMat.emissiveIntensity = THREE.MathUtils.lerp(vehicleHeadlightMat.emissiveIntensity, lowVis ? 3.2 : 0.14, lk);
     vehicleTaillightMat.emissiveIntensity = THREE.MathUtils.lerp(vehicleTaillightMat.emissiveIntensity, lowVis ? 2.4 : 0.25, lk);
     boothWinMat.emissiveIntensity = THREE.MathUtils.lerp(boothWinMat.emissiveIntensity, lampsOn ? 2.5 : 0.1, lk);
-    stageLightMat.emissiveIntensity = THREE.MathUtils.lerp(stageLightMat.emissiveIntensity, lampsOn ? 3.0 : 0.16, lk);
+    stageLightMat.emissiveIntensity = THREE.MathUtils.lerp(stageLightMat.emissiveIntensity, lampsOn || partyState.active ? 3.2 : 0.16, lk);
+
+    // -------------------------------------------------------------------------
+    // Automatic Fan Base Party (every 2-3 in-game days, dry evening 18:30–22:30)
+    // -------------------------------------------------------------------------
+    const isDryEvening = sim.hour >= 18.5 && sim.hour <= 22.5 && !sim.weather.isRain && sim.weather.id !== "monsoon";
+    if (!partyState.active && isDryEvening && sim.day - partyState.lastPartyDay >= partyState.cooldownDays) {
+      partyState.active = true;
+      partyState.lastPartyDay = sim.day;
+      partyState.cooldownDays = Math.random() < 0.5 ? 2 : 3;
+      ledWall.draw(elapsed, true);
+      partyState.lastLedRedraw = elapsed;
+    } else if (partyState.active && !isDryEvening) {
+      partyState.active = false;
+      ledWall.draw(elapsed, false);
+    }
+
+    if (partyState.active) {
+      ledWallMat.emissiveIntensity = 1.05 + Math.sin(elapsed * 4.5) * 0.2;
+      if (elapsed - partyState.lastLedRedraw > 0.12) {
+        partyState.lastLedRedraw = elapsed;
+        ledWall.draw(elapsed, true);
+      }
+      for (let i = 0; i < partySpotBeams.length; i++) {
+        const b = partySpotBeams[i];
+        b.pivot.rotation.z = Math.sin(elapsed * 1.4 + b.phase) * 0.52;
+        b.pivot.rotation.x = 0.42 + Math.cos(elapsed * 1.1 + b.phase) * 0.18;
+        b.mat.opacity = 0.18 + Math.sin(elapsed * 2.8 + b.phase) * 0.05;
+        partyBulbMats[i].emissiveIntensity = 3.6;
+      }
+      if (partyPointLight) {
+        partyPointLight.intensity = 10.5 + Math.sin(elapsed * 5.2) * 3.0;
+        const hues = ["#ffd454", "#ff4fd0", "#38d6ff"];
+        partyPointLight.color.set(hues[Math.floor(elapsed * 0.9) % hues.length]);
+      }
+    } else {
+      ledWallMat.emissiveIntensity = THREE.MathUtils.lerp(ledWallMat.emissiveIntensity, lampsOn ? 0.85 : 0.42, lk);
+      for (let i = 0; i < partySpotBeams.length; i++) {
+        partySpotBeams[i].mat.opacity = THREE.MathUtils.lerp(partySpotBeams[i].mat.opacity, 0, lk);
+        partyBulbMats[i].emissiveIntensity = THREE.MathUtils.lerp(partyBulbMats[i].emissiveIntensity, lampsOn ? 0.8 : 0.18, lk);
+      }
+      if (partyPointLight) partyPointLight.intensity = THREE.MathUtils.lerp(partyPointLight.intensity, 0, lk);
+    }
 
     gateGuard.armR.rotation.z = Math.sin(elapsed * 1.1) * 0.05;
     gateGuard.root.rotation.y = Math.PI * 0.42 + Math.sin(elapsed * 0.45) * 0.1;
@@ -1076,9 +1350,9 @@ export function buildLivingCampus(
         shouldStop = true;
       }
       if (isOtherVehicleAhead(car, moveYaw, 9.5)) shouldStop = true;
-      if (isPointInFront(car.root.position, moveYaw, playerState, 6.8)) shouldStop = true;
+      if (isPedestrianBlockingBumper(car.root.position, moveYaw, playerState, car.halfLen)) shouldStop = true;
       for (const f of fans) {
-        if (isPointInFront(car.root.position, moveYaw, f.root.position, 5.2, 0.65)) {
+        if (isPedestrianBlockingBumper(car.root.position, moveYaw, f.root.position, car.halfLen)) {
           shouldStop = true;
           break;
         }
@@ -1166,22 +1440,26 @@ export function buildLivingCampus(
     }
 
     // -------------------------------------------------------------------------
-    // Update 2 KTFC Security Wing Patrol SUVs (continuous amber/gold roof lightbars!)
+    // Update 2 KTFC Security Wing Patrol SUVs (alternating RED & BLUE emergency beacons!)
     // -------------------------------------------------------------------------
     for (const suv of patrolSuvs) {
-      suv.flashPhase += dt * (suv.responding ? 13.0 : 5.6);
-      const flashA = Math.sin(suv.flashPhase) > 0;
-      const hiEm = lowVis ? 5.6 : 2.9;
-      const loEm = 0.35;
-      if (suv.amberMatL && suv.amberMatR) {
-        suv.amberMatL.emissiveIntensity = flashA ? hiEm : loEm;
-        suv.amberMatR.emissiveIntensity = flashA ? loEm : hiEm;
+      suv.flashPhase += dt * (suv.responding ? 15.0 : 6.2);
+      const flashRed = Math.sin(suv.flashPhase) > 0;
+      const hiEm = lowVis ? 6.2 : 2.9;
+      const loEm = 0.25;
+      if (suv.redMatL && suv.blueMatR) {
+        suv.redMatL.emissiveIntensity = flashRed ? hiEm : loEm;
+        suv.blueMatR.emissiveIntensity = flashRed ? loEm : hiEm;
       }
-      if (suv.glowMat) {
-        suv.glowMat.opacity = (lowVis ? 0.62 : 0.18) * (0.65 + Math.abs(Math.sin(suv.flashPhase)) * 0.35);
+      if (suv.redGlowMat) {
+        suv.redGlowMat.opacity = flashRed ? (lowVis ? 0.56 : 0.14) : 0.02;
+      }
+      if (suv.blueGlowMat) {
+        suv.blueGlowMat.opacity = !flashRed ? (lowVis ? 0.56 : 0.14) : 0.02;
       }
       if (suv.beaconLight) {
-        suv.beaconLight.intensity = (lowVis ? 7.2 : 1.1) * (0.55 + Math.abs(Math.sin(suv.flashPhase)) * 0.45);
+        suv.beaconLight.color.set(flashRed ? "#ff2424" : "#1f75ff");
+        suv.beaconLight.intensity = lowVis ? 7.8 : 1.05;
       }
 
       let targetPos = null;
@@ -1192,15 +1470,32 @@ export function buildLivingCampus(
           suv.speed = THREE.MathUtils.lerp(suv.speed, 0, 1 - Math.exp(-6 * dt));
           suv.respondTimer -= dt;
           if (suv.respondTimer <= 0) {
+            // Transition smoothly to calmly escorting the troublemaker via Main Gate apron to Security Office
+            suv.respondPhase = "ESCORT_GATE";
+            suv.respondTarget.copy(SECURITY_OFFICE_WAYPOINT);
+            argState.escorting = true;
+            alertSprite.visible = false;
+            fans[argState.pair[0]].arguing = false;
+            fans[argState.pair[0]].escorted = true;
+            fans[argState.pair[0]].target.copy(SECURITY_OFFICE_DROP);
+            fans[argState.pair[1]].arguing = false;
+            fans[argState.pair[1]].target = pickPointInZone(fans[argState.pair[1]].homeZone);
+          }
+          continue;
+        } else if (suv.respondPhase === "ESCORT_GATE" || suv.respondPhase === "ESCORT") {
+          targetPos = suv.respondTarget;
+        } else if (suv.respondPhase === "OFFICE_DROP") {
+          suv.speed = THREE.MathUtils.lerp(suv.speed, 0, 1 - Math.exp(-6 * dt));
+          suv.respondTimer -= dt;
+          if (suv.respondTimer <= 0) {
             suv.responding = false;
             suv.respondPhase = "NONE";
             argState.active = false;
-            argState.timerUntilNext = 90 + Math.random() * 60;
-            alertSprite.visible = false;
-            for (const fIdx of argState.pair) {
-              fans[fIdx].arguing = false;
-              fans[fIdx].target = pickPointInZone(fans[fIdx].homeZone);
-            }
+            argState.escorting = false;
+            argState.timerUntilNext = 120 + Math.random() * 60;
+            const escortedFan = fans[argState.pair[0]];
+            escortedFan.escorted = false;
+            escortedFan.target = pickPointInZone(escortedFan.homeZone);
           }
           continue;
         }
@@ -1220,9 +1515,10 @@ export function buildLivingCampus(
 
       let braking = false;
       if (isOtherVehicleAhead(suv, desiredYaw, 10.2)) braking = true;
-      if (isPointInFront(suv.root.position, desiredYaw, playerState, 7.2)) braking = true;
+      if (isPedestrianBlockingBumper(suv.root.position, desiredYaw, playerState, suv.halfLen)) braking = true;
       for (const f of fans) {
-        if (isPointInFront(suv.root.position, desiredYaw, f.root.position, 5.5, 0.62)) {
+        if (f.escorted && (suv.respondPhase === "ESCORT_GATE" || suv.respondPhase === "ESCORT")) continue;
+        if (isPedestrianBlockingBumper(suv.root.position, desiredYaw, f.root.position, suv.halfLen)) {
           braking = true;
           break;
         }
@@ -1235,7 +1531,14 @@ export function buildLivingCampus(
         continue;
       }
 
-      const topSpd = suv.responding ? 8.8 : nearIntersection(suv.root.position) ? 3.8 : 6.8;
+      const topSpd =
+        suv.respondPhase === "ESCORT_GATE" || suv.respondPhase === "ESCORT"
+          ? 3.2
+          : suv.responding
+            ? 8.8
+            : nearIntersection(suv.root.position)
+              ? 3.8
+              : 6.8;
       const goalSpd = braking ? 0 : Math.min(topSpd, Math.max(1.6, dist * 1.35));
       suv.speed = THREE.MathUtils.lerp(suv.speed, goalSpd, 1 - Math.exp(-4.8 * dt));
 
@@ -1245,10 +1548,16 @@ export function buildLivingCampus(
         suv.root.position.x += Math.sin(suv.root.rotation.y) * step;
         suv.root.position.z += Math.cos(suv.root.rotation.y) * step;
         for (const w of suv.wheels) w.rotation.x += step * 2.7;
-      } else if (dist <= 0.85) {
+      } else if (dist <= 1.2) {
         if (suv.responding && suv.respondPhase === "TO_SCENE") {
           suv.respondPhase = "CALMING";
-          suv.respondTimer = 5.5;
+          suv.respondTimer = 4.5;
+        } else if (suv.responding && suv.respondPhase === "ESCORT_GATE") {
+          suv.respondPhase = "ESCORT";
+          suv.respondTarget.copy(SECURITY_OFFICE_DROP);
+        } else if (suv.responding && suv.respondPhase === "ESCORT") {
+          suv.respondPhase = "OFFICE_DROP";
+          suv.respondTimer = 4.0;
         } else {
           const st = patrolStops[suv.stopIdx];
           if (st.pause > 0) suv.pauseTimer = st.pause;
@@ -1322,6 +1631,52 @@ export function buildLivingCampus(
         continue;
       }
 
+      // Escorted troublemaker walks calmly toward KTFC Security Office & Complaints desk
+      if (f.escorted) {
+        const dx = SECURITY_OFFICE_DROP.x - f.root.position.x;
+        const dz = SECURITY_OFFICE_DROP.z - f.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.8) {
+          f.root.rotation.y = dampAngle(f.root.rotation.y, Math.atan2(dx, dz), 6, dt);
+          const step = Math.min(dist, 2.2 * dt);
+          f.root.position.x += Math.sin(f.root.rotation.y) * step;
+          f.root.position.z += Math.cos(f.root.rotation.y) * step;
+          const swing = Math.sin(elapsed * 6.0 + f.phase) * 0.4;
+          f.legL.rotation.x = swing; f.legR.rotation.x = -swing;
+          f.armL.rotation.x = -swing * 0.4; f.armR.rotation.x = swing * 0.4;
+        } else {
+          f.root.rotation.y = dampAngle(f.root.rotation.y, 0, 5, dt);
+          f.legL.rotation.x = 0; f.legR.rotation.x = 0;
+          f.armL.rotation.x = 0; f.armR.rotation.x = 0;
+        }
+        continue;
+      }
+
+      // During active Fan Base Party, Fan Plaza fans (0, 1, 2) gather & cheer in front of stage
+      if (partyState.active && i <= 2) {
+        const cheerX = 30.5 + i * 3.5;
+        const cheerZ = 88.5 + (i % 2) * 2.2;
+        const dx = cheerX - f.root.position.x;
+        const dz = cheerZ - f.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.45) {
+          f.root.rotation.y = dampAngle(f.root.rotation.y, Math.atan2(dx, dz), 6, dt);
+          const step = Math.min(dist, 2.4 * dt);
+          f.root.position.x += Math.sin(f.root.rotation.y) * step;
+          f.root.position.z += Math.cos(f.root.rotation.y) * step;
+          const swing = Math.sin(elapsed * 7 + f.phase) * 0.44;
+          f.legL.rotation.x = swing; f.legR.rotation.x = -swing;
+        } else {
+          f.root.rotation.y = dampAngle(f.root.rotation.y, Math.PI, 6, dt);
+          f.root.position.y = 0.04 + Math.max(0, Math.sin(elapsed * 6.5 + i * 1.4)) * 0.14;
+          f.legL.rotation.x = 0; f.legR.rotation.x = 0;
+          f.armL.rotation.x = -2.45 + Math.sin(elapsed * 9 + i) * 0.25;
+          f.armR.rotation.x = -2.45 + Math.cos(elapsed * 9 + i) * 0.25;
+        }
+        continue;
+      }
+      f.root.position.y = 0.04;
+
       if (f.waitTimer > 0) {
         f.waitTimer -= dt;
         f.legL.rotation.x *= 0.85; f.legR.rotation.x *= 0.85;
@@ -1368,13 +1723,35 @@ export function buildLivingCampus(
     }
 
     // -------------------------------------------------------------------------
-    // Update Multi-Person Media Crews (blinking REC LED + natural speaking gestures)
+    // Update Multi-Person Media Crews (event-reactive cameras + REC LED + gestures)
     // -------------------------------------------------------------------------
+    const activeEvents = [];
+    if (argState.active) activeEvents.push({ x: argState.scenePos.x, z: argState.scenePos.z });
+    if (partyState.active) activeEvents.push({ x: 34, z: 80 });
+    for (const suv of patrolSuvs) {
+      if (suv.responding || suv.speed > 0.5) activeEvents.push({ x: suv.root.position.x, z: suv.root.position.z });
+    }
+    for (const c of civCars) {
+      if (c.root.visible && (c.mode === "APPROACH" || c.mode === "EXIT_BAY") && c.root.position.z < 150) {
+        activeEvents.push({ x: c.root.position.x, z: c.root.position.z });
+      }
+    }
+
     const recPulse = Math.sin(elapsed * 6.0) > 0 ? 3.4 : 0.12;
     for (const m of mediaPeople) {
       if (m.role === "cameraman") {
         if (m.recMat) m.recMat.emissiveIntensity = recPulse;
-        m.root.rotation.y = m.baseYaw + Math.sin(elapsed * 0.45 + m.phase) * 0.08;
+        let targetYaw = m.baseYaw + Math.sin(elapsed * 0.45 + m.phase) * 0.08;
+        let nearestD = 38;
+        for (const ev of activeEvents) {
+          const d = Math.hypot(ev.x - m.root.position.x, ev.z - m.root.position.z);
+          if (d < nearestD) {
+            nearestD = d;
+            targetYaw = Math.atan2(ev.x - m.root.position.x, ev.z - m.root.position.z);
+          }
+        }
+        m.curYaw = dampAngle(m.curYaw, targetYaw, 3.8, dt);
+        m.root.rotation.y = m.curYaw;
       } else if (m.role === "reporter") {
         m.armR.rotation.x = -1.0 + Math.sin(elapsed * 2.2 + m.phase) * 0.12;
         m.armL.rotation.x = -0.35 + Math.cos(elapsed * 2.8 + m.phase) * 0.18;
@@ -1388,6 +1765,8 @@ export function buildLivingCampus(
 
   return {
     blockedAt,
+    photoWallPos,
+    isPartyActive: () => partyState.active,
     update,
   };
 }

@@ -577,3 +577,207 @@ export function createSponsorWallTexture(anisotropy = 4) {
   }
   return cfgTex(c, { isColor: true, clamp: true, anisotropy });
 }
+
+export function createRedGlowTexture() {
+  const S = 128;
+  const c = makeCanvas(S, S);
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(S / 2, S / 2, 4, S / 2, S / 2, S / 2);
+  g.addColorStop(0, "rgba(255,44,44,0.9)");
+  g.addColorStop(0.45, "rgba(255,26,26,0.34)");
+  g.addColorStop(1, "rgba(255,0,0,0.0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  return cfgTex(c, { isColor: true, clamp: true, anisotropy: 2 });
+}
+
+export function createBlueGlowTexture() {
+  const S = 128;
+  const c = makeCanvas(S, S);
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(S / 2, S / 2, 4, S / 2, S / 2, S / 2);
+  g.addColorStop(0, "rgba(38,132,255,0.9)");
+  g.addColorStop(0.45, "rgba(20,104,255,0.34)");
+  g.addColorStop(1, "rgba(0,72,255,0.0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  return cfgTex(c, { isColor: true, clamp: true, anisotropy: 2 });
+}
+
+export function createStageLedTexture(anisotropy = 4) {
+  const W = 1024, H = 384;
+  const c = makeCanvas(W, H);
+  const ctx = c.getContext("2d");
+  const tex = cfgTex(c, { isColor: true, clamp: true, anisotropy });
+
+  const draw = (time = 0, partyActive = false) => {
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    if (partyActive) {
+      const shift = (Math.sin(time * 1.4) + 1) * 0.5;
+      grad.addColorStop(0, shift > 0.5 ? "#1b102c" : "#0b1e28");
+      grad.addColorStop(0.5, "#151a14");
+      grad.addColorStop(1, shift > 0.5 ? "#2e1f08" : "#251133");
+    } else {
+      grad.addColorStop(0, "#091512");
+      grad.addColorStop(0.5, "#10211c");
+      grad.addColorStop(1, "#0b1714");
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle LED scanline grid
+    ctx.fillStyle = "rgba(255,255,255,0.03)";
+    for (let y = 0; y < H; y += 8) ctx.fillRect(0, y, W, 2);
+
+    // Animated equalizer bars along bottom edge during Fan Base Party
+    if (partyActive) {
+      const bars = 32;
+      const bw = W / bars;
+      for (let i = 0; i < bars; i++) {
+        const amp = 0.25 + 0.75 * Math.abs(Math.sin(time * 5.2 + i * 0.55) * Math.cos(time * 2.1 + i * 0.27));
+        const bh = 28 + amp * 92;
+        ctx.fillStyle = i % 3 === 0 ? "rgba(212,175,55,0.52)" : i % 3 === 1 ? "rgba(232,64,172,0.44)" : "rgba(56,214,255,0.42)";
+        ctx.fillRect(i * bw + 4, H - 18 - bh, bw - 8, bh);
+      }
+    }
+
+    // Crisp outer LED border trim
+    ctx.strokeStyle = partyActive ? "#ffe078" : "#d4af37";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(12, 12, W - 24, H - 24);
+
+    // Accent bars
+    ctx.fillStyle = partyActive ? "rgba(255,220,104,0.85)" : "rgba(212,175,55,0.65)";
+    ctx.fillRect(140, 88, W - 280, 4);
+    ctx.fillRect(140, H - 92, W - 280, 4);
+
+    // Giant glowing club headline
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = partyActive ? "#ffcf4a" : "#d4af37";
+    ctx.shadowBlur = partyActive ? 28 : 16;
+    ctx.fillStyle = "#f9e7a2";
+    ctx.font = "900 76px system-ui, Arial, sans-serif";
+    ctx.fillText("KERALA TUSKERS FC", W / 2, H / 2 - 14);
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = partyActive ? "#ff9be2" : "#d4af37";
+    ctx.font = "800 28px system-ui, Arial, sans-serif";
+    ctx.fillText(partyActive ? "FAN BASE PARTY  ·  LIVE NIGHT" : "FAN PLAZA  ·  OPEN AIR STAGE", W / 2, H / 2 + 56);
+
+    tex.needsUpdate = true;
+  };
+
+  draw(0, false);
+  return { texture: tex, draw };
+}
+
+export function createStatsBoardTexture(anisotropy = 4) {
+  const W = 768, H = 512;
+  const c = makeCanvas(W, H);
+  const ctx = c.getContext("2d");
+  const tex = cfgTex(c, { isColor: true, clamp: true, anisotropy });
+
+  const draw = (stats = {}) => {
+    const day = stats.day ?? 4;
+    const fund = stats.audienceFund ?? "₹1,45,500";
+    const sponsor = stats.mysterySponsor ?? "₹100 Cr";
+    const squad = stats.squad ?? "25/25";
+    const label = stats.updatedLabel ?? "KTFC LIVE CAMPUS FEED";
+
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, "#0b1412");
+    bg.addColorStop(1, "#121e1a");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle LED dot matrix lines
+    ctx.fillStyle = "rgba(255,255,255,0.025)";
+    for (let y = 0; y < H; y += 6) ctx.fillRect(0, y, W, 1.5);
+
+    ctx.strokeStyle = "#d4af37";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(12, 12, W - 24, H - 24);
+
+    // Header band
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(28, 28, W - 56, 62);
+    ctx.fillStyle = "#0e1815";
+    ctx.font = "900 28px system-ui, Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, W / 2, 60);
+
+    // 2x2 KPI tiles
+    const tiles = [
+      { k: "CAMPUS DAY", v: `Day ${day}`, x: 36, y: 118 },
+      { k: "AUDIENCE FUND", v: fund, x: 396, y: 118 },
+      { k: "MYSTERY SPONSOR", v: sponsor, x: 36, y: 300 },
+      { k: "SQUAD STATUS", v: squad, x: 396, y: 300 },
+    ];
+    for (const t of tiles) {
+      ctx.fillStyle = "rgba(255,255,255,0.045)";
+      ctx.fillRect(t.x, t.y, 336, 156);
+      ctx.strokeStyle = "rgba(212,175,55,0.45)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(t.x, t.y, 336, 156);
+
+      ctx.fillStyle = "#c9b370";
+      ctx.font = "800 22px system-ui, Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(t.k, t.x + 168, t.y + 46);
+
+      ctx.fillStyle = "#fff3c4";
+      ctx.font = "900 44px system-ui, Arial, sans-serif";
+      ctx.fillText(String(t.v), t.x + 168, t.y + 106);
+    }
+
+    tex.needsUpdate = true;
+  };
+
+  draw();
+  return { texture: tex, draw };
+}
+
+export function createSecurityOfficeSignTexture(anisotropy = 4) {
+  const W = 1024, H = 224;
+  const c = makeCanvas(W, H);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#101416";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#d4af37";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(10, 10, W - 20, H - 20);
+  // Subtle red/blue tactical accent strip corners
+  ctx.fillStyle = "#e22626";
+  ctx.fillRect(22, 22, 110, 12);
+  ctx.fillStyle = "#1d74ff";
+  ctx.fillRect(W - 132, 22, 110, 12);
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#f2d67a";
+  ctx.font = "900 46px system-ui, Arial, sans-serif";
+  ctx.fillText("KTFC SECURITY OFFICE & COMPLAINTS", W / 2, 106);
+  ctx.fillStyle = "#dce6ea";
+  ctx.font = "700 24px system-ui, Arial, sans-serif";
+  ctx.fillText("24×7 CAMPUS ASSISTANCE  ·  LOST & FOUND  ·  HELP DESK", W / 2, 166);
+  return cfgTex(c, { isColor: true, clamp: true, anisotropy });
+}
+
+export function createHelpDeskTexture(anisotropy = 4) {
+  const W = 512, H = 128;
+  const c = makeCanvas(W, H);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#151a1d";
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#d4af37";
+  ctx.fillRect(0, 0, W, 14);
+  ctx.fillRect(0, H - 14, W, 14);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#f6df90";
+  ctx.font = "900 34px system-ui, Arial, sans-serif";
+  ctx.fillText("COMPLAINTS / HELP DESK", W / 2, H / 2 + 2);
+  return cfgTex(c, { isColor: true, clamp: true, anisotropy });
+}

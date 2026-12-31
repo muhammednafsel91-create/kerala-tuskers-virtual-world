@@ -7,7 +7,6 @@ import {
   createConcreteTextures,
   createWoodTextures,
   createPalmBarkTextures,
-  createTrainingPitchTexture,
   createParkingLotTexture,
   createFanPlazaTexture,
   createSignboardTexture,
@@ -137,8 +136,9 @@ function isInsideClearZone(x, z, margin = 4.5) {
       return true;
     }
   }
-  // Keep Main Gate plaza, signboard, drainage gutter & rainwater pond free of trees
-  if (Math.abs(x) < 22 && z > 120) return true;
+  // Keep Main Gate plaza, Security Office (-20, 140), signboard, drainage gutter & rainwater pond free of trees
+  if (Math.abs(x) < 24 && z > 120) return true;
+  if (x >= -30 && x <= -10 && z >= 132 && z <= 149) return true;
   if (Math.hypot(x - 15, z - 38.5) < 9) return true;
   if (x >= 62 && x <= 102 && z >= 72 && z <= 100) return true;
   if (x >= 4 && x <= 86 && z >= 52 && z <= 58) return true;
@@ -179,7 +179,6 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   const concreteTex = createConcreteTextures(maxAniso, [8, 2], "#8c8f8a");
   const woodTex = createWoodTextures(maxAniso, [2, 2]);
   const barkTex = createPalmBarkTextures(maxAniso);
-  const trainingTex = createTrainingPitchTexture(maxAniso);
   const parkingTex = createParkingLotTexture(maxAniso);
   const fanPlazaTex = createFanPlazaTexture(maxAniso);
 
@@ -426,37 +425,26 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   root.add(stadiumSign);
   collision.addBoxCentered(14.5, stadiumZone.cz + stadiumZone.d / 2 + 3.8, 8.8, 0.9, "stadium_sign");
 
-  // 5. ZONE 2: Training Grounds (-130, 95), 120 x 80m
+  // 5. ZONE 2: KTFC Mall & Parking Complex Reserved Plot (-130, 95), 120 x 80m (no interior yet)
   const tr = byId.training;
-  const trainPad = new THREE.Mesh(
-    new THREE.PlaneGeometry(tr.w, tr.d),
-    new THREE.MeshStandardMaterial({ color: "#2d5f29", roughness: 0.94 }),
-  );
-  trainPad.rotation.x = -Math.PI / 2;
-  trainPad.position.set(tr.cx, 0.025, tr.cz);
-  trainPad.receiveShadow = true;
-  root.add(trainPad);
+  const mallPad = new THREE.Mesh(new THREE.BoxGeometry(tr.w, 0.08, tr.d), lateriteMat);
+  mallPad.position.set(tr.cx, 0.02, tr.cz);
+  mallPad.receiveShadow = true;
+  root.add(mallPad);
 
-  const pitchMat = new THREE.MeshStandardMaterial({
-    map: trainingTex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-  });
-  for (const px of [tr.cx - 28, tr.cx + 28]) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(66, 52), pitchMat);
-    p.rotation.order = "YXZ";
-    p.rotation.x = -Math.PI / 2;
-    p.rotation.y = Math.PI / 2;
-    p.position.set(px, 0.05, tr.cz);
-    p.receiveShadow = true;
-    root.add(p);
-  }
+  const mallFoot = new THREE.Mesh(new THREE.BoxGeometry(tr.w - 18, 0.14, tr.d - 16), concreteMat);
+  mallFoot.position.set(tr.cx, 0.08, tr.cz);
+  mallFoot.receiveShadow = true;
+  root.add(mallFoot);
+
   addPlotBorder(tr);
-  const trainSign = buildSignboard(
-    createSignboardTexture("TRAINING GROUNDS", "RESERVED PRACTICE PITCHES", "ZONE 02", maxAniso),
-    woodMat, darkMetalMat, 7.6, 2.8,
+  const mallSign = buildSignboard(
+    createSignboardTexture("KTFC MALL & PARKING COMPLEX", "FUTURE COMMERCIAL & PARKING PHASE", "ZONE 02", maxAniso),
+    woodMat, darkMetalMat, 8.6, 3.0,
   );
-  trainSign.position.set(tr.cx + 38, 0, tr.cz - tr.d / 2 - 2.0);
-  trainSign.rotation.y = Math.PI;
-  root.add(trainSign);
+  mallSign.position.set(tr.cx + 38, 0, tr.cz - tr.d / 2 - 2.0);
+  mallSign.rotation.y = Math.PI;
+  root.add(mallSign);
 
   // 6. ZONE 3: Split into West Walled Parking Lot (clean asphalt) & East Fan Plaza (stone tiles + gold trim)
   const pk = byId.parking;
@@ -730,6 +718,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     pressRoomWinMat: construction.pressRoomWinMat,
     wettableMats,
     roofState: construction.roofState,
+    photoWallPos: living.photoWallPos,
     blockedAt,
     resolvePlayerCollision,
     getZoneNameAt,

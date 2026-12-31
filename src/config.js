@@ -48,7 +48,7 @@ export const MASTER_PLAN_ZONES = [
   },
   {
     id: "training",
-    label: "TRAINING GROUNDS",
+    label: "KTFC MALL & PARKING COMPLEX",
     cx: -130,
     cz: 95,
     w: 120,
