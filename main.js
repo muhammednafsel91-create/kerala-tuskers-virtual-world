@@ -1,130 +1,48 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-
-const mount = document.querySelector("#world");
-const loading = document.querySelector("#loading");
-const scene = new THREE.Scene();
-scene.background = new THREE.Color("#a9bca9");
-scene.fog = new THREE.Fog("#a9bca9", 55, 150);
-
-const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 220);
-camera.position.set(0, 9, 19);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-mount.appendChild(renderer.domElement);
-
-scene.add(new THREE.HemisphereLight(0xe7f0df, 0x405344, 2.1));
-const sun = new THREE.DirectionalLight(0xffedc9, 3.0);
-sun.position.set(-24, 38, 18); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048); scene.add(sun);
-
-const mat = (color, roughness=1) => new THREE.MeshStandardMaterial({color,roughness});
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(150,150),mat("#567d55"));
-ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
-
-function box(w,h,d,x,y,z,color,cast=true){
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));
-  m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;scene.add(m);return m;
-}
-function label(text,x,z,color="#f5e6b7"){
-  const c=document.createElement("canvas");c.width=512;c.height=128;
-  const ctx=c.getContext("2d");ctx.fillStyle="rgba(14,27,21,.82)";ctx.fillRect(0,0,512,128);
-  ctx.strokeStyle="#c9a65a";ctx.lineWidth=4;ctx.strokeRect(3,3,506,122);
-  ctx.fillStyle=color;ctx.font="bold 34px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,256,64);
-  const texture=new THREE.CanvasTexture(c);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true}));
-  sprite.position.set(x,3,z);sprite.scale.set(10,2.5,1);scene.add(sprite);
-}
-function tree(x,z,s=1){
-  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.25*s,1.7*s,7),mat("#59442d"));
-  trunk.position.set(x,.85*s,z);trunk.castShadow=true;scene.add(trunk);
-  const crown=new THREE.Mesh(new THREE.ConeGeometry(1.25*s,3.5*s,8),mat("#24563d"));
-  crown.position.set(x,3.1*s,z);crown.castShadow=true;scene.add(crown);
-}
-function path(x,z,w,d){
-  const p=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat("#b7a987"));
-  p.rotation.x=-Math.PI/2;p.position.set(x,.025,z);scene.add(p);
-}
-
-// Main entrance and landscaped grounds
-path(0,9,5,34); path(0,-12,5,18);
-box(12,.5,1,0,.25,25,"#24382d");box(.5,4,.5,-5,2,25,"#c9a65a");box(.5,4,.5,5,2,25,"#c9a65a");
-label("KERALA TUSKERS FC",0,19);
-for(let i=0;i<16;i++){tree(-17+(i%4)*2.3,-17+Math.floor(i/4)*8,.8+(i%3)*.12);tree(11+(i%4)*2.3,-17+Math.floor(i/4)*8,.8+(i%3)*.12)}
-
-// Open central lawn
-const lawn=new THREE.Mesh(new THREE.CircleGeometry(13,64),mat("#648b5d"));
-lawn.rotation.x=-Math.PI/2;lawn.position.set(0,.04,-7);lawn.receiveShadow=true;scene.add(lawn);
-const ring=new THREE.Mesh(new THREE.RingGeometry(12.8,13.1,64),new THREE.MeshBasicMaterial({color:"#d7c58e",side:THREE.DoubleSide}));
-ring.rotation.x=-Math.PI/2;ring.position.set(0,.06,-7);scene.add(ring);
-
-// Reserved stadium development zone — intentionally not a completed stadium
-const zone=box(27,.12,21,0,.12,-39,"#a18b61",false);
-const borderMat=new THREE.LineBasicMaterial({color:"#f2d18a"});
-const pts=[[-13.5,.3,-49.5],[13.5,.3,-49.5],[13.5,.3,-28.5],[-13.5,.3,-28.5],[-13.5,.3,-49.5]].map(p=>new THREE.Vector3(...p));
-scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),borderMat));
-for(let i=0;i<4;i++){const post=box(.18,1.8,.18,-12.5+i*8.3,1,-49.1,"#d4b66d");}
-label("FUTURE STADIUM ZONE",0,-39,"#ffe6a9");
-label("MORE AREAS COMING SOON",0,-58,"#e5eadc");
-
-// Small information pavilion
-box(9,.35,6,24,.2,-9,"#d0b77b");box(9,.35,6,24,3.5,-9,"#243a2d");
-for(const x of [20,28])for(const z of [-11.5,-6.5])box(.35,3.3,.35,x,1.8,z,"#c7a45d");
-label("CLUB GROUNDS",24,-15);
-
-// Simple player avatar
-const player=new THREE.Group();scene.add(player);
-const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.95,4,8),mat("#172c28"));body.position.y=1.15;body.castShadow=true;player.add(body);
-const head=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),mat("#b98258"));head.position.y=2.05;head.castShadow=true;player.add(head);
-const stripe=new THREE.Mesh(new THREE.BoxGeometry(.12,.8,.5),mat("#c9a65a"));stripe.position.set(0,1.2,.42);player.add(stripe);
-player.position.set(0,0,13);
-
-const keys=new Set();addEventListener("keydown",e=>{keys.add(e.key.toLowerCase());if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase()))e.preventDefault()});
-addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
-let dragging=false,lastX=0,lastY=0,yaw=0,pitch=-.18;
-renderer.domElement.addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
-renderer.domElement.addEventListener("pointerup",()=>dragging=false);
-renderer.domElement.addEventListener("pointermove",e=>{if(!dragging)return;yaw-=(e.clientX-lastX)*.004;pitch=Math.max(-.65,Math.min(.25,pitch+(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY});
-let zoom=19;renderer.domElement.addEventListener("wheel",e=>{zoom=Math.max(10,Math.min(30,zoom+e.deltaY*.015))},{passive:true});
-
-// Mobile virtual joystick. The same movement system works with keyboard and touch.
-let touchForward=0,touchSide=0;
-const stickArea=document.querySelector("#stick-area");
-const stickKnob=document.querySelector("#stick-knob");
-let stickPointer=null;
-function moveStick(e){
-  const r=stickArea.getBoundingClientRect();
-  const cx=r.left+r.width/2, cy=r.top+r.height/2;
-  const max=31;
-  let dx=e.clientX-cx, dy=e.clientY-cy;
-  const len=Math.hypot(dx,dy);
-  if(len>max){dx=dx/len*max;dy=dy/len*max}
-  touchSide=dx/max;touchForward=-dy/max;
-  stickKnob.style.transform=`translate(${dx}px,${dy}px)`;
-}
-stickArea.addEventListener("pointerdown",e=>{stickPointer=e.pointerId;stickArea.setPointerCapture(e.pointerId);moveStick(e)});
-stickArea.addEventListener("pointermove",e=>{if(e.pointerId===stickPointer)moveStick(e)});
-function releaseStick(){stickPointer=null;touchForward=0;touchSide=0;stickKnob.style.transform="translate(0,0)"}
-stickArea.addEventListener("pointerup",releaseStick);
-stickArea.addEventListener("pointercancel",releaseStick);
-
-const clock=new THREE.Clock();
-function animate(){
-  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);
-  const forward=(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")||keys.has("arrowdown")?1:0);
-  const side=(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0);
-  if(forward||side){const direction=new THREE.Vector3(side,0,-forward).normalize();direction.applyAxisAngle(new THREE.Vector3(0,1,0),yaw);player.position.addScaledVector(direction,dt*8);player.position.x=THREE.MathUtils.clamp(player.position.x,-32,32);player.position.z=THREE.MathUtils.clamp(player.position.z,-62,28);player.rotation.y=Math.atan2(direction.x,-direction.z)}
-  const target=new THREE.Vector3(player.position.x,player.position.y+1.2,player.position.z);
-  const offset=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(-pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(zoom);
-  camera.position.lerp(target.clone().add(offset),.08);camera.lookAt(target);
-  const zoneDistance=Math.hypot(player.position.x,player.position.z+39);
-  document.querySelector("#location-name").textContent=zoneDistance<17?"FUTURE STADIUM ZONE":Math.hypot(player.position.x-24,player.position.z+9)<9?"CLUB GROUNDS":"MAIN GROUNDS";
-  renderer.render(scene,camera);
-}
-addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-document.querySelector("#help-button").onclick=()=>document.querySelector("#help-modal").classList.remove("hidden");
-document.querySelector("#close-help").onclick=()=>document.querySelector("#help-modal").classList.add("hidden");
-document.querySelector("#help-modal").addEventListener("click",e=>{if(e.target.id==="help-modal")e.currentTarget.classList.add("hidden")});
-animate();setTimeout(()=>loading.classList.add("done"),650);
+const mount=document.querySelector("#world"),loading=document.querySelector("#loading");
+const scene=new THREE.Scene();scene.background=new THREE.Color("#a9c2b0");scene.fog=new THREE.FogExp2("#a9c2b0",.009);
+const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,260);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xeaf4e5,0x425c4b,2.0));const sun=new THREE.DirectionalLight(0xffe8bd,3.2);sun.position.set(-35,48,24);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-65;sun.shadow.camera.right=65;sun.shadow.camera.top=65;sun.shadow.camera.bottom=-65;scene.add(sun);
+const material=(c,r=0.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const groundMat=material("#557b55"),pathMat=material("#bba77d"),gold=material("#c9a65a",.55),dark=material("#20392e"),leaf=material("#28583e");
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(190,190,1,1),groundMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+function mesh(geo,mat,x,y,z,cast=true){const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;scene.add(o);return o}
+function box(w,h,d,x,y,z,m){return mesh(new THREE.BoxGeometry(w,h,d),m,x,y,z)}
+function path(x,z,w,d){const p=mesh(new THREE.PlaneGeometry(w,d),pathMat,x,.025,z,false);p.rotation.x=-Math.PI/2;return p}
+function tree(x,z,s=1){mesh(new THREE.CylinderGeometry(.16*s,.25*s,1.8*s,8),material("#60442c"),x,.9*s,z);for(let j=0;j<3;j++){const c=mesh(new THREE.ConeGeometry((1.25-j*.2)*s,2.2*s,9),material(j===0?"#1d4935":j===1?"#286044":"#34704a"),x,(2.0+j*.85)*s,z);c.rotation.y=j*.4}}
+function bush(x,z,s=1){const b=mesh(new THREE.IcosahedronGeometry(.75*s,1),material("#356d48"),x,.6*s,z);b.scale.y=.8}
+function label(text,x,y,z,w=10){const c=document.createElement("canvas");c.width=768;c.height=160;const g=c.getContext("2d");g.fillStyle="#14251fe8";g.fillRect(0,0,768,160);g.strokeStyle="#d2b46e";g.lineWidth=5;g.strokeRect(4,4,760,152);g.fillStyle="#f4e6bf";g.font="bold 42px Arial";g.textAlign="center";g.textBaseline="middle";g.fillText(text,384,82);const t=new THREE.CanvasTexture(c);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true}));s.position.set(x,y,z);s.scale.set(w,w*.21,1);scene.add(s)}
+// Landscape layers and a distant tree line create a finished sense of place.
+for(let i=0;i<18;i++){const h=4+(i%4)*1.4;const hill=mesh(new THREE.SphereGeometry(1,24,14),material(i%2?"#789477":"#6b896e"),-70+i*8,-1,-82-(i%3)*7,false);hill.scale.set(9,h,12)}
+for(let i=0;i<55;i++){const x=-78+(i%11)*15.5,z=-68+Math.floor(i/11)*10;tree(x,z,.8+(i%4)*.14)}
+// Main grounds: clean paved approach, planted borders and entrance.
+path(0,11,7,48);path(0,-13,7,22);path(0,0,38,3);
+for(const side of [-1,1]){for(let i=0;i<8;i++){tree(side*(8.5+(i%2)*1.4),-25+i*6,.85+(i%3)*.12);bush(side*6.1,-23+i*5,.7)}}
+box(15,.55,1.1,0,.28,30,dark);box(.55,4.8,.65,-6.8,2.4,30,gold);box(.55,4.8,.65,6.8,2.4,30,gold);box(14,.55,.7,0,4.8,30,dark);label("KERALA TUSKERS FC",0,6.1,29.5,12);
+for(let i=0;i<5;i++){const lamp=box(.16,3,.16,(i-2)*8,1.5,5,dark);const light=new THREE.PointLight(0xffd88b,.45,9);light.position.set((i-2)*8,3,5);scene.add(light)}
+// Central landscaped plaza with circular paving and seating.
+const plaza=mesh(new THREE.CircleGeometry(15,72),material("#6d9165"),0,.05,-5,false);plaza.rotation.x=-Math.PI/2;
+const ring=mesh(new THREE.RingGeometry(14.6,15,72),gold,0,.07,-5,false);ring.rotation.x=-Math.PI/2;
+for(let i=0;i<8;i++){const a=i*Math.PI/4;const b=box(3,.45,.75,Math.cos(a)*11,.28,-5+Math.sin(a)*11,material("#b8a77e"));b.rotation.y=-a}
+label("CLUB GREENS",0,3.2,-5,8);
+// Future stadium area is clearly marked, not represented as an existing stadium.
+const zone=box(31,.12,24,0,.12,-43,material("#9b8966"));const edge=new THREE.LineBasicMaterial({color:"#e7ca83"});const points=[[-15.5,.22,-55],[15.5,.22,-55],[15.5,.22,-31],[-15.5,.22,-31],[-15.5,.22,-55]].map(p=>new THREE.Vector3(...p));scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),edge));label("FUTURE STADIUM ZONE",0,3.3,-43,14);for(let i=-1;i<=1;i++){box(.22,1.6,.22,i*10,1,-54,gold)}
+// Club pavilion with roof, open sides and warm lights.
+box(10,.35,7,24,.2,-8,material("#c6b27e"));box(10,.45,7,24,4,-8,dark);for(const x of [19.5,28.5])for(const z of [-11,-5])box(.4,3.8,.4,x,2,-0+z,gold);box(10,.22,7,24,4.32,-8,gold);label("CLUB PAVILION",24,5.6,-8,9);
+// Player character with torso, kit, limbs and animated stride.
+const player=new THREE.Group();scene.add(player);const skin=material("#a96e4c"),shirt=material("#183f35"),shorts=material("#172720"),sock=material("#e7e2ce"),shoe=material("#171b19"),trim=material("#d8b65f",.55);
+function part(parent,geo,mat,x,y,z){const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+part(player,new THREE.CapsuleGeometry(.36,.55,5,12),shirt,0,1.35,0);part(player,new THREE.SphereGeometry(.29,20,16),skin,0,2.05,0);part(player,new THREE.CylinderGeometry(.19,.22,.18,16),shorts,0,.86,0);part(player,new THREE.BoxGeometry(.12,.58,.38),trim,0,1.4,.34);
+const arms=[],legs=[];for(const s of [-1,1]){const arm=new THREE.Group();arm.position.set(s*.43,1.58,0);part(arm,new THREE.CapsuleGeometry(.105,.55,4,8),shirt,0,-.27,0);part(arm,new THREE.SphereGeometry(.11,12,10),skin,0,-.62,0);player.add(arm);arms.push(arm);const leg=new THREE.Group();leg.position.set(s*.17,.78,0);part(leg,new THREE.CapsuleGeometry(.13,.52,4,8),shorts,0,-.32,0);part(leg,new THREE.CapsuleGeometry(.12,.28,4,8),sock,0,-.68,0);part(leg,new THREE.BoxGeometry(.25,.13,.42),shoe,0,-.88,.12);player.add(leg);legs.push(leg)}
+player.position.set(0,0,19);
+const keys=new Set();addEventListener("keydown",e=>{keys.add(e.key.toLowerCase());if(e.key.startsWith("Arrow"))e.preventDefault()});addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
+let yaw=0,pitch=-.17,zoom=18,drag=false,lastX=0,lastY=0;const canvas=renderer.domElement;
+canvas.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"){drag=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)}});canvas.addEventListener("pointerup",()=>drag=false);canvas.addEventListener("pointermove",e=>{if(!drag)return;yaw-=(e.clientX-lastX)*.004;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-lastY)*.003,-.55,.2);lastX=e.clientX;lastY=e.clientY});canvas.addEventListener("wheel",e=>zoom=THREE.MathUtils.clamp(zoom+e.deltaY*.012,10,28),{passive:true});
+let tf=0,ts=0;const stick=document.querySelector("#stick-area"),knob=document.querySelector("#stick-knob");let stickId=null;
+function setStick(e){const r=stick.getBoundingClientRect(),max=32;let x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2),l=Math.hypot(x,y);if(l>max){x=x/l*max;y=y/l*max}ts=x/max;tf=-y/max;knob.style.transform=`translate(${x}px,${y}px)`}
+stick.addEventListener("pointerdown",e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId);setStick(e)});stick.addEventListener("pointermove",e=>{if(e.pointerId===stickId)setStick(e)});function resetStick(){stickId=null;tf=ts=0;knob.style.transform="translate(0,0)"}stick.addEventListener("pointerup",resetStick);stick.addEventListener("pointercancel",resetStick);
+// Dedicated right-hand look zone on touch screens.
+const look=document.querySelector("#look-area");let lookId=null,lx=0,ly=0;look.addEventListener("pointerdown",e=>{lookId=e.pointerId;lx=e.clientX;ly=e.clientY;look.setPointerCapture(e.pointerId)});look.addEventListener("pointermove",e=>{if(e.pointerId!==lookId)return;yaw-=(e.clientX-lx)*.006;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-ly)*.004,-.55,.2);lx=e.clientX;ly=e.clientY});look.addEventListener("pointerup",()=>lookId=null);look.addEventListener("pointercancel",()=>lookId=null);
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);const f=(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")||keys.has("arrowdown")?1:0)+tf;const s=(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0)+ts;const moving=Math.abs(f)+Math.abs(s)>.08;if(moving){const d=new THREE.Vector3(s,0,-f).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);player.position.addScaledVector(d,dt*6.4);player.position.x=THREE.MathUtils.clamp(player.position.x,-42,42);player.position.z=THREE.MathUtils.clamp(player.position.z,-64,35);player.rotation.y=Math.atan2(d.x,-d.z)}const stride=moving?Math.sin(clock.elapsedTime*10)*.48:0;legs[0].rotation.x=stride;legs[1].rotation.x=-stride;arms[0].rotation.x=-stride*.65;arms[1].rotation.x=stride*.65;const target=new THREE.Vector3(player.position.x,player.position.y+1.45,player.position.z);const offset=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(-pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(zoom);camera.position.lerp(target.clone().add(offset),.09);camera.lookAt(target);const d1=Math.hypot(player.position.x,player.position.z+43);document.querySelector("#location-name").textContent=d1<19?"FUTURE STADIUM ZONE":Math.hypot(player.position.x-24,player.position.z+8)<10?"CLUB PAVILION":"MAIN GROUNDS";renderer.render(scene,camera)}
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener("resize",resize);document.querySelector("#help-button").onclick=()=>document.querySelector("#help-modal").classList.remove("hidden");document.querySelector("#close-help").onclick=()=>document.querySelector("#help-modal").classList.add("hidden");document.querySelector("#help-modal").addEventListener("click",e=>{if(e.target.id==="help-modal")e.currentTarget.classList.add("hidden")});camera.position.set(0,9,20);animate();setTimeout(()=>loading.classList.add("done"),800);
