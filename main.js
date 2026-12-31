@@ -3,8 +3,8 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 const mount = document.querySelector("#world");
 const loading = document.querySelector("#loading");
 const scene = new THREE.Scene();
-scene.background = new THREE.Color("#9eb4a2");
-scene.fog = new THREE.Fog("#9eb4a2", 42, 125);
+scene.background = new THREE.Color("#a9bca9");
+scene.fog = new THREE.Fog("#a9bca9", 55, 150);
 
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 220);
 camera.position.set(0, 9, 19);
@@ -17,7 +17,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 mount.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xe7f0df, 0x405344, 2.1));
-const sun = new THREE.DirectionalLight(0xffedc9, 2.7);
+const sun = new THREE.DirectionalLight(0xffedc9, 3.0);
 sun.position.set(-24, 38, 18); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); scene.add(sun);
 
@@ -88,6 +88,27 @@ renderer.domElement.addEventListener("pointerdown",e=>{dragging=true;lastX=e.cli
 renderer.domElement.addEventListener("pointerup",()=>dragging=false);
 renderer.domElement.addEventListener("pointermove",e=>{if(!dragging)return;yaw-=(e.clientX-lastX)*.004;pitch=Math.max(-.65,Math.min(.25,pitch+(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY});
 let zoom=19;renderer.domElement.addEventListener("wheel",e=>{zoom=Math.max(10,Math.min(30,zoom+e.deltaY*.015))},{passive:true});
+
+// Mobile virtual joystick. The same movement system works with keyboard and touch.
+let touchForward=0,touchSide=0;
+const stickArea=document.querySelector("#stick-area");
+const stickKnob=document.querySelector("#stick-knob");
+let stickPointer=null;
+function moveStick(e){
+  const r=stickArea.getBoundingClientRect();
+  const cx=r.left+r.width/2, cy=r.top+r.height/2;
+  const max=31;
+  let dx=e.clientX-cx, dy=e.clientY-cy;
+  const len=Math.hypot(dx,dy);
+  if(len>max){dx=dx/len*max;dy=dy/len*max}
+  touchSide=dx/max;touchForward=-dy/max;
+  stickKnob.style.transform=`translate(${dx}px,${dy}px)`;
+}
+stickArea.addEventListener("pointerdown",e=>{stickPointer=e.pointerId;stickArea.setPointerCapture(e.pointerId);moveStick(e)});
+stickArea.addEventListener("pointermove",e=>{if(e.pointerId===stickPointer)moveStick(e)});
+function releaseStick(){stickPointer=null;touchForward=0;touchSide=0;stickKnob.style.transform="translate(0,0)"}
+stickArea.addEventListener("pointerup",releaseStick);
+stickArea.addEventListener("pointercancel",releaseStick);
 
 const clock=new THREE.Clock();
 function animate(){
