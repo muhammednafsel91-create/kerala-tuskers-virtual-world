@@ -31,7 +31,7 @@ const loadingEl = document.querySelector("#loading");
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#cde2ef");
 
-const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 980);
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 1480);
 const renderer = new THREE.WebGLRenderer({
   antialias: !isSoftwareGl,
   powerPreference: "high-performance",
@@ -51,7 +51,7 @@ if ("environmentIntensity" in scene) scene.environmentIntensity = 0.85;
 pmrem.dispose();
 
 // -----------------------------------------------------------------------------
-// World: Day/Night + Weather + Rain, 400m x 300m Master-Plan Campus & KTFC Player
+// World: Day/Night + Weather + Rain, 640m x 540m Master-Plan v2 Campus & KTFC Player
 // -----------------------------------------------------------------------------
 const weatherAudio = createWeatherAudio();
 const env = createLightingAndWeather(scene, { isSoftwareGl, isMobile, weatherAudio });
@@ -363,12 +363,12 @@ function tick() {
     if (_move.lengthSq() > 0.0001) _move.normalize();
 
     const speed = sprinting ? 17.5 : 10.8;
-    const nx = THREE.MathUtils.clamp(player.group.position.x + _move.x * speed * dt, -192, 192);
-    const nz = THREE.MathUtils.clamp(player.group.position.z + _move.z * speed * dt, -142, 142);
+    const nx = THREE.MathUtils.clamp(player.group.position.x + _move.x * speed * dt, -314, 314);
+    const nz = THREE.MathUtils.clamp(player.group.position.z + _move.z * speed * dt, -284, 245);
 
     const resolved = campus.resolvePlayerCollision(nx, nz, 0.42);
-    player.group.position.x = THREE.MathUtils.clamp(resolved.x, -192, 192);
-    player.group.position.z = THREE.MathUtils.clamp(resolved.z, -142, 146);
+    player.group.position.x = THREE.MathUtils.clamp(resolved.x, -314, 314);
+    player.group.position.z = THREE.MathUtils.clamp(resolved.z, -284, 245);
   }
 
   // Smooth third-person action-game rotation: character faces camera forward smoothly when turning or moving
@@ -399,13 +399,13 @@ function tick() {
 
   // Camera placement
   if (!isPlaying) {
-    welcomeAngle += dt * 0.075;
+    welcomeAngle += dt * 0.065;
     camera.position.set(
-      Math.cos(welcomeAngle) * 98,
-      32 + Math.sin(elapsed * 0.25) * 3.0,
-      -26 + Math.sin(welcomeAngle) * 86,
+      Math.cos(welcomeAngle) * 175,
+      58 + Math.sin(elapsed * 0.25) * 4.0,
+      25 + Math.sin(welcomeAngle) * 155,
     );
-    camera.lookAt(0, 5.5, -35);
+    camera.lookAt(0, 8, 25);
   } else {
     const preset = CAM_PRESETS[camPresetIdx];
     const smoothK = 1 - Math.exp(-7.5 * dt);

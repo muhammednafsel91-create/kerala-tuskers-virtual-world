@@ -1,17 +1,16 @@
 import * as THREE from "three";
-
 import { createDrainGrateTexture } from "./textures.js";
 
 /**
- * Automatic rain physics & drainage visuals for the 400m x 300m KTFC campus:
- * - Wet ground puddles with animated expanding ripples (fade in with rain, dry slowly after)
- * - Slim, flush ground-level slotted metal drain grates along the asphalt edge draining into a retention pond
- * - Landscaped Rainwater Retention Pond at (82, 86) clear of all zones/roads
+ * Automatic rain physics & drainage visuals for Master Plan v2 (640m x 540m):
+ * - Animated wet ground puddles with expanding ripples
+ * - Flush slotted metal storm drain grates along North Perimeter Avenue & East Spine
+ * - P26 Stone-Edged Rainwater Harvesting Pond at (+230, -250), size 110m x 48m
  * - Player shoe splashes when walking/sprinting on wet ground
  */
 export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false, maxAniso = 4 } = {}) {
   const group = new THREE.Group();
-  group.name = "KTFC_RainAndDrainage";
+  group.name = "KTFC_RainAndDrainage_V2";
   parent.add(group);
 
   // 1. Puddles with procedural expanding ripple ShaderMaterial
@@ -72,18 +71,20 @@ export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false
   });
 
   const puddleSpecs = [
-    [-2.0, 62, 5.2, 3.8, 0.2],
-    [2.4, 78, 4.6, 3.4, -0.4],
-    [-1.8, 96, 5.8, 4.0, 0.5],
-    [2.0, 114, 4.4, 3.2, -0.2],
-    [-22, 47, 6.4, 4.2, 0.1],
-    [18, 47, 5.8, 3.8, -0.3],
-    [48, 47, 6.2, 4.0, 0.25],
-    [-46, 47, 5.6, 3.6, -0.15],
-    [0, 32, 6.8, 4.4, 0.0],
-    [-18, 14, 7.2, 4.8, 0.3],
-    [16, 10, 6.4, 4.6, -0.25],
-    [32, 92, 6.2, 4.6, 0.4],
+    [-2.5, 162, 6.2, 4.4, 0.2],
+    [2.8, 198, 5.4, 3.8, -0.3],
+    [-42, 140, 7.2, 4.8, 0.1],
+    [36, 140, 6.8, 4.6, -0.2],
+    [120, 140, 6.2, 4.2, 0.15],
+    [-128, 140, 6.4, 4.4, -0.15],
+    [-12, 92, 6.0, 4.2, 0.4],
+    [18, 108, 5.8, 4.0, -0.3],
+    [0, 52.5, 7.4, 4.6, 0.0],
+    [-24, 24, 7.0, 4.8, 0.3],
+    [18, 18, 6.4, 4.4, -0.2],
+    [202.5, 62, 5.2, 6.2, 0.1],
+    [185, -216, 7.4, 4.4, 0.05],
+    [0, -106, 7.2, 4.6, -0.1],
   ];
   const puddleGeo = new THREE.PlaneGeometry(1, 1);
   for (const [px, pz, sx, sz, ry] of puddleSpecs) {
@@ -91,29 +92,21 @@ export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false
     m.rotation.order = "YXZ";
     m.rotation.x = -Math.PI / 2;
     m.rotation.y = ry;
-    m.position.set(px, 0.056, pz);
+    m.position.set(px, 0.058, pz);
     m.scale.set(sx, sz, 1);
     group.add(m);
   }
 
-  // 2. Slim, flush, ground-level concrete curbs + dark metal slotted drain grates (NO giant raised slabs!)
-  const ewGrateTex = createDrainGrateTexture(maxAniso, [28, 1]);
-  const nsGrateTex = createDrainGrateTexture(maxAniso, [8, 1]);
-  const ewGrateMat = new THREE.MeshStandardMaterial({
-    map: ewGrateTex,
-    roughness: 0.48,
-    metalness: 0.72,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+  // 2. Flush slotted storm drain grates connected along North Perimeter Avenue -> P26 Pond
+  const grateLongTex = createDrainGrateTexture(maxAniso, [40, 1]);
+  const grateShortTex = createDrainGrateTexture(maxAniso, [8, 1]);
+  const grateLongMat = new THREE.MeshStandardMaterial({
+    map: grateLongTex, roughness: 0.48, metalness: 0.72,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
-  const nsGrateMat = new THREE.MeshStandardMaterial({
-    map: nsGrateTex,
-    roughness: 0.48,
-    metalness: 0.72,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+  const grateShortMat = new THREE.MeshStandardMaterial({
+    map: grateShortTex, roughness: 0.48, metalness: 0.72,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
 
   const gutterFlowUniforms = {
@@ -139,7 +132,7 @@ export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false
       uniform float uFlow;
       varying vec2 vUv;
       void main() {
-        float stream = sin(vUv.x * 28.0 - uTime * (4.0 + uFlow * 6.0)) * 0.5 + 0.5;
+        float stream = sin(vUv.x * 36.0 - uTime * (4.0 + uFlow * 6.0)) * 0.5 + 0.5;
         float streak = sin(vUv.y * 12.0 + vUv.x * 16.0 - uTime * 7.5) * 0.5 + 0.5;
         vec3 col = mix(vec3(0.16, 0.30, 0.38), vec3(0.68, 0.84, 0.94), stream * streak * 0.72);
         float alpha = smoothstep(0.05, 0.5, uFlow) * 0.68;
@@ -148,61 +141,86 @@ export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false
     `,
   });
 
-  // East-West flush slotted grate strictly along outer straight asphalt edge BETWEEN intersections (x ∈ [6.2..86.8])
-  const ewLen = 80.6;
-  const ewMidX = 46.5;
-  const ewGrate = new THREE.Mesh(new THREE.PlaneGeometry(ewLen, 0.48), ewGrateMat);
-  ewGrate.rotation.x = -Math.PI / 2;
-  ewGrate.position.set(ewMidX, 0.039, 51.72);
-  ewGrate.receiveShadow = true;
-  group.add(ewGrate);
-  const ewWater = new THREE.Mesh(new THREE.PlaneGeometry(ewLen - 0.4, 0.24), gutterWaterMat);
-  ewWater.rotation.x = -Math.PI / 2;
-  ewWater.position.set(ewMidX, 0.043, 51.72);
-  group.add(ewWater);
+  // Main North Perimeter drain grate along z = -222.6 feeding toward P26 (x ∈ [112..282])
+  const addGrateEW = (x1, x2, z) => {
+    const len = x2 - x1;
+    const cx = (x1 + x2) / 2;
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.56), grateLongMat);
+    g.rotation.x = -Math.PI / 2;
+    g.position.set(cx, 0.041, z);
+    g.receiveShadow = true;
+    group.add(g);
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.3, 0.28), gutterWaterMat);
+    w.rotation.x = -Math.PI / 2;
+    w.position.set(cx, 0.045, z);
+    group.add(w);
+  };
+  addGrateEW(112, 282, -222.6);
+  addGrateEW(112, 194, 132.4);
 
-  // Slim flush dark-curb lip along that same straight edge (never crosses any junction)
-  const curbMat = new THREE.MeshStandardMaterial({ color: "#4d524f", roughness: 0.9 });
-  const ewCurb = new THREE.Mesh(new THREE.BoxGeometry(ewLen, 0.045, 0.12), curbMat);
-  ewCurb.position.set(ewMidX, 0.025, 52.0);
-  ewCurb.receiveShadow = true;
-  group.add(ewCurb);
+  // Short NS storm channel feeding north from z = -222.6 straight into P26 south stone rim (z = -226)
+  for (const ix of [198, 224, 260]) {
+    const ch = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 0.56), grateShortMat);
+    ch.rotation.order = "YXZ";
+    ch.rotation.x = -Math.PI / 2;
+    ch.rotation.y = Math.PI / 2;
+    ch.position.set(ix, 0.041, -224.4);
+    group.add(ch);
+    const cw = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.28), gutterWaterMat);
+    cw.rotation.order = "YXZ";
+    cw.rotation.x = -Math.PI / 2;
+    cw.rotation.y = Math.PI / 2;
+    cw.position.set(ix, 0.045, -224.4);
+    group.add(cw);
+  }
 
-  // Subtle North-South flush slotted drain channel feeding south edge (z = 54.0) directly into Retention Pond (z = 75.0)
-  const nsLen = 21.0;
-  const nsMidZ = 64.5;
-  const nsGrate = new THREE.Mesh(new THREE.PlaneGeometry(nsLen, 0.48), nsGrateMat);
-  nsGrate.rotation.order = "YXZ";
-  nsGrate.rotation.x = -Math.PI / 2;
-  nsGrate.rotation.y = -Math.PI / 2;
-  nsGrate.position.set(82, 0.028, nsMidZ);
-  nsGrate.receiveShadow = true;
-  group.add(nsGrate);
-  const nsWater = new THREE.Mesh(new THREE.PlaneGeometry(nsLen - 0.3, 0.24), gutterWaterMat);
-  nsWater.rotation.order = "YXZ";
-  nsWater.rotation.x = -Math.PI / 2;
-  nsWater.rotation.y = -Math.PI / 2;
-  nsWater.position.set(82, 0.032, nsMidZ);
-  group.add(nsWater);
+  // Long NS flush slotted drain along East Spine (x = 208.1) running north from Main Concourse to P26
+  const eastDrain = new THREE.Mesh(new THREE.PlaneGeometry(350, 0.54), grateLongMat);
+  eastDrain.rotation.order = "YXZ";
+  eastDrain.rotation.x = -Math.PI / 2;
+  eastDrain.rotation.y = Math.PI / 2;
+  eastDrain.position.set(208.1, 0.041, -38);
+  eastDrain.receiveShadow = true;
+  group.add(eastDrain);
+  const eastDrainW = new THREE.Mesh(new THREE.PlaneGeometry(349.6, 0.26), gutterWaterMat);
+  eastDrainW.rotation.order = "YXZ";
+  eastDrainW.rotation.x = -Math.PI / 2;
+  eastDrainW.rotation.y = Math.PI / 2;
+  eastDrainW.position.set(208.1, 0.045, -38);
+  group.add(eastDrainW);
 
-  // 3. Landscaped Rainwater Retention Pond at (82, 86), 34m x 22m (clear of Parking [x<=60] & Academy [x>=106])
-  const pondX = 82;
-  const pondZ = 86;
-  const pondW = 32;
-  const pondD = 22;
+  // 3. P26 Stone-Edged Rainwater Harvesting Pond at (+230, -250), size 110m x 48m
+  const pondX = 230;
+  const pondZ = -250;
+  const pondW = 110;
+  const pondD = 48;
 
-  const rimMat = concreteMat;
+  const stoneMat = concreteMat;
   for (const [rx, rz, rw, rd] of [
-    [pondX, pondZ - pondD / 2, pondW + 1.6, 1.6],
-    [pondX, pondZ + pondD / 2, pondW + 1.6, 1.6],
-    [pondX - pondW / 2, pondZ, 1.6, pondD],
-    [pondX + pondW / 2, pondZ, 1.6, pondD],
+    [pondX, pondZ - pondD / 2 + 1.0, pondW, 2.0],
+    [pondX, pondZ + pondD / 2 - 1.0, pondW, 2.0],
+    [pondX - pondW / 2 + 1.0, pondZ, 2.0, pondD - 4.0],
+    [pondX + pondW / 2 - 1.0, pondZ, 2.0, pondD - 4.0],
   ]) {
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.34, rd), rimMat);
-    rim.position.set(rx, 0.14, rz);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.42, rd), stoneMat);
+    rim.position.set(rx, 0.19, rz);
     rim.castShadow = !isSoftwareGl;
     rim.receiveShadow = true;
     group.add(rim);
+  }
+
+  // Subtle gold stone trim corner bollards matching campus aesthetic
+  const capMat = new THREE.MeshStandardMaterial({ color: "#d4af37", roughness: 0.34, metalness: 0.78 });
+  const bollGeo = new THREE.CylinderGeometry(0.24, 0.28, 1.35, 8);
+  for (const [bx, bz] of [
+    [pondX - pondW / 2 + 1, pondZ - pondD / 2 + 1],
+    [pondX + pondW / 2 - 1, pondZ - pondD / 2 + 1],
+    [pondX - pondW / 2 + 1, pondZ + pondD / 2 - 1],
+    [pondX + pondW / 2 - 1, pondZ + pondD / 2 - 1],
+  ]) {
+    const b = new THREE.Mesh(bollGeo, capMat);
+    b.position.set(bx, 0.85, bz);
+    group.add(b);
   }
 
   const pondUniforms = {
@@ -225,12 +243,12 @@ export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false
       uniform vec3 uSkyColor;
       varying vec2 vUv;
       void main() {
-        float w1 = sin(vUv.x * 26.0 + uTime * 1.4) * cos(vUv.y * 22.0 - uTime * 1.1);
-        float w2 = sin((vUv.x + vUv.y) * 40.0 + uTime * (2.6 + uRain * 3.0));
+        float w1 = sin(vUv.x * 48.0 + uTime * 1.4) * cos(vUv.y * 26.0 - uTime * 1.1);
+        float w2 = sin((vUv.x * 1.8 + vUv.y) * 44.0 + uTime * (2.6 + uRain * 3.0));
         float ripples = (w1 * 0.5 + w2 * 0.5) * (0.04 + uRain * 0.14);
         float edge = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
-        vec3 deep = vec3(0.06, 0.22, 0.24);
-        vec3 shallow = vec3(0.14, 0.36, 0.32);
+        vec3 deep = vec3(0.05, 0.22, 0.26);
+        vec3 shallow = vec3(0.13, 0.36, 0.34);
         vec3 base = mix(shallow, deep, smoothstep(0.0, 0.22, edge));
         vec3 col = mix(base, uSkyColor * 0.9, 0.36 + ripples);
         col += vec3(0.55, 0.72, 0.82) * max(0.0, ripples) * 1.4;
@@ -238,41 +256,30 @@ export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false
       }
     `,
   });
-  const pondSurface = new THREE.Mesh(new THREE.PlaneGeometry(pondW - 0.6, pondD - 0.6), pondWaterMat);
+  const pondSurface = new THREE.Mesh(new THREE.PlaneGeometry(pondW - 4.0, pondD - 4.0), pondWaterMat);
   pondSurface.rotation.x = -Math.PI / 2;
-  pondSurface.position.set(pondX, 0.16, pondZ);
+  pondSurface.position.set(pondX, 0.2, pondZ);
   group.add(pondSurface);
 
-  // Small concrete basin bed beneath water so rim always looks grounded
   const pondBed = new THREE.Mesh(
-    new THREE.PlaneGeometry(pondW, pondD),
-    new THREE.MeshStandardMaterial({ color: "#1c2a24", roughness: 0.95 }),
+    new THREE.PlaneGeometry(pondW - 2.0, pondD - 2.0),
+    new THREE.MeshStandardMaterial({ color: "#1a2822", roughness: 0.95 }),
   );
   pondBed.rotation.x = -Math.PI / 2;
-  pondBed.position.set(pondX, 0.03, pondZ);
+  pondBed.position.set(pondX, 0.04, pondZ);
   group.add(pondBed);
 
-  // 4. Player Shoe Splashes Pool (single InstancedMesh of tiny droplets)
+  // 4. Player Shoe Splashes Pool
   const splashCount = 48;
   const splashGeo = new THREE.SphereGeometry(0.045, 5, 4);
   const splashMat = new THREE.MeshStandardMaterial({
-    color: "#cde6f5",
-    roughness: 0.18,
-    metalness: 0.1,
-    transparent: true,
-    opacity: 0.82,
+    color: "#cde6f5", roughness: 0.18, metalness: 0.1, transparent: true, opacity: 0.82,
   });
   const splashInst = new THREE.InstancedMesh(splashGeo, splashMat, splashCount);
   splashInst.frustumCulled = false;
   const dummy = new THREE.Object3D();
   const splashData = Array.from({ length: splashCount }, () => ({
-    life: 0,
-    x: 0,
-    y: -10,
-    z: 0,
-    vx: 0,
-    vy: 0,
-    vz: 0,
+    life: 0, x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0,
   }));
   splashData.forEach((_, i) => {
     dummy.position.set(0, -10, 0);
@@ -285,7 +292,6 @@ export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false
 
   let nextSplashIdx = 0;
   let splashAccum = 0;
-
   const spawnSplash = (px, pz, intensity) => {
     const burst = Math.min(4, 2 + Math.floor(intensity * 2));
     for (let i = 0; i < burst; i++) {
@@ -321,10 +327,8 @@ export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false
 
     pondUniforms.uTime.value = elapsed;
     pondUniforms.uRain.value = sim.currentRain;
-    // Pond water level subtly rises during rain and recedes as campus dries
-    pondSurface.position.y = 0.14 + sim.currentWetness * 0.14;
+    pondSurface.position.y = 0.16 + sim.currentWetness * 0.18;
 
-    // Shoe splashes when moving on wet ground
     if (playerState && playerState.moving && playerState.onGround && sim.currentWetness > 0.25) {
       splashAccum += dt * (playerState.sprinting ? 18 : 10);
       if (splashAccum >= 1) {
@@ -339,9 +343,7 @@ export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false
       if (s.life > 0) {
         anyActive = true;
         s.life -= dt;
-        s.x += s.vx * dt;
-        s.y += s.vy * dt;
-        s.z += s.vz * dt;
+        s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
         s.vy -= 9.8 * dt;
         const sc = s.life > 0 ? Math.min(1, s.life * 3.5) : 0.001;
         dummy.position.set(s.x, Math.max(0.05, s.y), s.z);
@@ -354,7 +356,7 @@ export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false
   };
 
   return {
-    pondBounds: { x: pondX, z: pondZ, w: pondW + 4, d: pondD + 4 },
+    pondBounds: { x: pondX, z: pondZ, w: pondW, d: pondD },
     blockedAt,
     update,
   };

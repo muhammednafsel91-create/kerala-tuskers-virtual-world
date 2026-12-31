@@ -424,9 +424,11 @@ export function buildConstructionZone(parent, zone, { maxAniso = 4, isSoftwareGl
     gc.position.set(gx, 4.25, maxZ); site.add(gc);
   }
 
+  const oz = cz + 35; // Offset so props built for cz=-35 center accurately at any zone.cz (e.g. -25)
+
   // 4. Site Floodlight Masts (auto ON at 18:15, OFF at 06:00)
   const siteFloodMats = [];
-  for (const [fx, fz] of [[-52, 22], [52, 22], [-52, -92], [52, -92]]) {
+  for (const [fx, fz] of [[-52, 22 + oz], [52, 22 + oz], [-52, -92 + oz], [52, -92 + oz]]) {
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.42, 22, 8), darkSteelMat);
     mast.position.set(fx, 11, fz); mast.castShadow = true; site.add(mast);
     const pMat = new THREE.MeshStandardMaterial({
@@ -439,7 +441,7 @@ export function buildConstructionZone(parent, zone, { maxAniso = 4, isSoftwareGl
     site.add(head);
   }
   const siteFloodLight = new THREE.SpotLight(0xfff0cc, 0, 210, Math.PI * 0.46, 0.65, 1.3);
-  siteFloodLight.position.set(0, 44, 16);
+  siteFloodLight.position.set(0, 44, 16 + oz);
   siteFloodLight.target.position.set(cx, 0, cz);
   site.add(siteFloodLight, siteFloodLight.target);
 
@@ -448,29 +450,29 @@ export function buildConstructionZone(parent, zone, { maxAniso = 4, isSoftwareGl
     const m = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), mat);
     m.scale.set(rx, ry, rz); m.position.set(x, 0.02, z); m.castShadow = true; m.receiveShadow = true; site.add(m);
   };
-  addMound(-36, 12, 9.0, 3.6, 6.8, lateriteMat);
-  addMound(-48, 2, 5.4, 2.2, 4.4, lateriteMat);
-  addMound(38, 12, 7.2, 2.8, 5.8, sandMat);
-  addMound(48, 4, 5.0, 2.0, 4.2, sandMat);
+  addMound(-36, 12 + oz, 9.0, 3.6, 6.8, lateriteMat);
+  addMound(-48, 2 + oz, 5.4, 2.2, 4.4, lateriteMat);
+  addMound(38, 12 + oz, 7.2, 2.8, 5.8, sandMat);
+  addMound(48, 4 + oz, 5.0, 2.0, 4.2, sandMat);
 
   // 6. Yellow Hydraulic Excavator, Loaded Dump Truck & Rotating Tower Crane
   const excavator = createExcavator(yellowMat, darkSteelMat, rubberMat, glassMat);
-  excavator.root.position.set(-24, 0.06, 10);
+  excavator.root.position.set(-24, 0.06, 10 + oz);
   excavator.root.rotation.y = -Math.PI * 0.55;
   site.add(excavator.root);
 
   const dumpTruck = createDumpTruck(yellowMat, cabWhiteMat, darkSteelMat, rubberMat, glassMat, lateriteMat);
-  dumpTruck.position.set(-12, 0.06, 18);
+  dumpTruck.position.set(-12, 0.06, 18 + oz);
   dumpTruck.rotation.y = Math.PI * 0.14;
   site.add(dumpTruck);
 
   const crane = createTowerCrane(yellowMat, darkSteelMat, concreteMat, craneBeaconMat);
-  crane.root.position.set(32, 0.05, -72);
+  crane.root.position.set(32, 0.05, -72 + oz);
   site.add(crane.root);
 
   // 7. Blue Corrugated Site Office Container
   const office = new THREE.Group();
-  office.position.set(56, 0.06, 20);
+  office.position.set(56, 0.06, 20 + oz);
   office.rotation.y = -Math.PI / 2;
   const cBox = new THREE.Mesh(new THREE.BoxGeometry(11.5, 3.0, 3.4), containerMat);
   cBox.position.y = 1.65; cBox.castShadow = true; cBox.receiveShadow = true; office.add(cBox);
@@ -497,14 +499,14 @@ export function buildConstructionZone(parent, zone, { maxAniso = 4, isSoftwareGl
 
   // 8. Brick Pallets, Cement Bag Stacks & Steel Rebar Bundles
   for (let i = 0; i < 4; i++) {
-    const px = 22 + (i % 2) * 2.4, pz = 22 - Math.floor(i / 2) * 2.0;
+    const px = 22 + (i % 2) * 2.4, pz = 22 - Math.floor(i / 2) * 2.0 + oz;
     const pallet = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.16, 1.4), woodMat);
     pallet.position.set(px, 0.12, pz); site.add(pallet);
     const stack = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.1, 1.25), brickMat);
     stack.position.set(px, 0.75, pz); stack.castShadow = true; site.add(stack);
   }
   for (let i = 0; i < 3; i++) {
-    const px = 14 + i * 2.3, pz = 16;
+    const px = 14 + i * 2.3, pz = 16 + oz;
     const pallet = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.16, 1.4), woodMat);
     pallet.position.set(px, 0.12, pz); site.add(pallet);
     for (let l = 0; l < 4; l++) {
@@ -517,13 +519,13 @@ export function buildConstructionZone(parent, zone, { maxAniso = 4, isSoftwareGl
   for (let b = 0; b < 3; b++) {
     for (let r = 0; r < 5; r++) {
       const bar = new THREE.Mesh(rebarGeo, darkSteelMat);
-      bar.position.set(-28, 0.14 + (r > 2 ? 0.1 : 0), 22 + b * 0.8 + (r % 3) * 0.13);
+      bar.position.set(-28, 0.14 + (r > 2 ? 0.1 : 0), 22 + oz + b * 0.8 + (r % 3) * 0.13);
       site.add(bar);
     }
   }
 
   // 9. Striped Barricades & Instanced Orange Cones
-  for (const [bx, bz, rot] of [[-9.5, 37.2, 0], [9.5, 37.2, 0], [-18, 22, 0.2], [12, 26, -0.2]]) {
+  for (const [bx, bz, rot] of [[-9.5, 37.2 + oz, 0], [9.5, 37.2 + oz, 0], [-18, 22 + oz, 0.2], [12, 26 + oz, -0.2]]) {
     const bg = new THREE.Group(); bg.position.set(bx, 0.04, bz); bg.rotation.y = rot;
     const bar = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.42, 0.1), stripeMat);
     bar.position.y = 0.85; bar.castShadow = true; bg.add(bar);
@@ -534,8 +536,8 @@ export function buildConstructionZone(parent, zone, { maxAniso = 4, isSoftwareGl
     site.add(bg);
   }
   const conePositions = [
-    [-6.2, 36.2], [-4.5, 36.2], [4.5, 36.2], [6.2, 36.2],
-    [-16, 12], [-28, 18], [16, 22], [28, 18], [-8, 26], [8, 26],
+    [-6.2, 36.2 + oz], [-4.5, 36.2 + oz], [4.5, 36.2 + oz], [6.2, 36.2 + oz],
+    [-16, 12 + oz], [-28, 18 + oz], [16, 22 + oz], [28, 18 + oz], [-8, 26 + oz], [8, 26 + oz],
   ];
   const coneInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.24, 0.72, 10), coneMat, conePositions.length);
   conePositions.forEach(([x, z], idx) => {
@@ -557,17 +559,17 @@ export function buildConstructionZone(parent, zone, { maxAniso = 4, isSoftwareGl
     collision.addBoxCentered(-7.2, maxZ, 1.0, 1.0, "gate_pillar_w");
     collision.addBoxCentered(7.2, maxZ, 1.0, 1.0, "gate_pillar_e");
     // Site floodlight masts
-    for (const [fx, fz] of [[-52, 22], [52, 22], [-52, -92], [52, -92]]) {
+    for (const [fx, fz] of [[-52, 22 + oz], [52, 22 + oz], [-52, -92 + oz], [52, -92 + oz]]) {
       collision.addCircle(fx, fz, 0.75, "flood_mast");
     }
-    // Crane concrete pad, excavator, dump truck, blue Press Room container
-    collision.addBoxCentered(32, -72, 9.2, 9.2, "crane_pad");
-    collision.addCircle(-24, 10, 3.2, "excavator");
-    collision.addBoxCentered(-12, 18, 3.2, 8.8, "dump_truck");
-    collision.addBoxCentered(56, 20, 3.8, 12.0, "press_room_office");
+    // Crane concrete pad, excavator, dump truck, blue site office container
+    collision.addBoxCentered(32, -72 + oz, 9.2, 9.2, "crane_pad");
+    collision.addCircle(-24, 10 + oz, 3.2, "excavator");
+    collision.addBoxCentered(-12, 18 + oz, 3.2, 8.8, "dump_truck");
+    collision.addBoxCentered(56, 20 + oz, 3.8, 12.0, "site_office_container");
     // Brick & cement material stacks
-    collision.addBoxCentered(23.2, 21.0, 4.4, 3.6, "brick_stacks");
-    collision.addBoxCentered(16.3, 16.0, 6.4, 1.8, "cement_stacks");
+    collision.addBoxCentered(23.2, 21.0 + oz, 4.4, 3.6, "brick_stacks");
+    collision.addBoxCentered(16.3, 16.0 + oz, 6.4, 1.8, "cement_stacks");
   }
 
   const blockedAt = (x, z) => {

@@ -9,6 +9,9 @@ import {
   createStatsBoardTexture,
   createSecurityOfficeSignTexture,
   createHelpDeskTexture,
+  createEmergencySignTexture,
+  createPressRoomSignTexture,
+  createObVanSignTexture,
 } from "./textures.js";
 
 function dampAngle(current, target, lambda, dt) {
@@ -45,7 +48,6 @@ function createNpcMesh({
   const goldMat = new THREE.MeshStandardMaterial({ color: "#d4af37", roughness: 0.3, metalness: 0.78 });
   const shoeMat = new THREE.MeshStandardMaterial({ color: "#eae9e3", roughness: 0.48 });
 
-  // Slim athletic torso + smooth rounded shoulder bridge (faces +Z forward)
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.46, 0.20), shirtMat);
   torso.position.y = 1.18;
   torso.castShadow = true;
@@ -58,12 +60,10 @@ function createNpcMesh({
   shoulderBridge.castShadow = true;
   root.add(shoulderBridge);
 
-  // Tapered pelvis / waistband
   const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.156, 0.145, 0.14, 12), pantsMat);
   pelvis.position.y = 0.90;
   root.add(pelvis);
 
-  // Neck
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.068, 0.11, 10), skinMat);
   neck.position.y = 1.465;
   root.add(neck);
@@ -87,7 +87,6 @@ function createNpcMesh({
     root.add(badge);
   }
 
-  // Head matching exact 1.75m player cranium height (y = 1.62, crown ~1.75m)
   const head = new THREE.Group();
   head.position.set(0, 1.62, 0);
   root.add(head);
@@ -118,7 +117,6 @@ function createNpcMesh({
     head.add(hair);
   }
 
-  // Slim proportional arms (shoulder y = 1.375)
   const armL = new THREE.Group();
   armL.position.set(-0.228, 1.375, 0);
   const aLUp = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.16, 4, 8), shirtMat);
@@ -145,7 +143,6 @@ function createNpcMesh({
   armR.add(handR);
   root.add(armR);
 
-  // Proportional legs (hip y = 0.85, soles flush at y = 0.0!)
   const legL = new THREE.Group();
   legL.position.set(-0.092, 0.85, 0);
   const lMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.62, 4, 8), pantsMat);
@@ -168,7 +165,6 @@ function createNpcMesh({
   legR.add(shoeR);
   root.add(legR);
 
-  // Role props scaled cleanly for 1.75m humans
   let recMat = null;
   if (role === "cameraman") {
     const camRig = new THREE.Group();
@@ -221,9 +217,9 @@ function createNpcMesh({
 
 /**
  * 1:1 Metric Vehicles proportional to 1.75m humans:
- * - Sedan: 1.82m W x 4.48m L x ~1.42m H
- * - Civilian SUV: 1.98m W x 4.72m L x ~1.72m H
- * - KTFC Security Patrol SUV: 2.05m W x 4.82m L x ~1.80m H
+ * - Sedan: 1.82m W x 4.48m L
+ * - Civilian SUV: 1.98m W x 4.72m L
+ * - KTFC Security Patrol SUV: 2.05m W x 4.82m L (flashing Red/Blue beacons)
  */
 function createVehicle({
   bodyColor = "#c7cfd6",
@@ -315,7 +311,6 @@ function createVehicle({
     wheels.push(wg);
   }
 
-  // KTFC SECURITY tactical trim, decals, alternating flashing RED & BLUE emergency roof beacons & ground glow
   let redMatL = null;
   let blueMatR = null;
   let redGlowMat = null;
@@ -365,11 +360,7 @@ function createVehicle({
 
     if (redGlowTex) {
       redGlowMat = new THREE.MeshBasicMaterial({
-        map: redGlowTex,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        opacity: 0.18,
+        map: redGlowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.18,
       });
       const glowDiscL = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 7.6), redGlowMat);
       glowDiscL.rotation.x = -Math.PI / 2;
@@ -378,11 +369,7 @@ function createVehicle({
     }
     if (blueGlowTex) {
       blueGlowMat = new THREE.MeshBasicMaterial({
-        map: blueGlowTex,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        opacity: 0.18,
+        map: blueGlowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.18,
       });
       const glowDiscR = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 7.6), blueGlowMat);
       glowDiscR.rotation.x = -Math.PI / 2;
@@ -401,17 +388,231 @@ function createVehicle({
 }
 
 /**
- * Living autonomous KTFC campus:
- * - Walled Parking Lot with exact 20-bay grid (2.75m x 5.45m), boom barrier & standing guard
- * - Clean matte stone Fan Plaza with Stage, Pavilion & Sponsor Photo Wall
- * - 6 diverse civilian sedans & SUVs with endless highway despawn/respawn lifecycle (LEFT-lane Kerala rule)
- * - 2 matte-black & gold KTFC SECURITY patrol SUVs with always-on flashing amber/gold roof lights
- * - 12 uniformly 1.75m-scaled Fan NPCs distributed campus-wide with live actor-to-actor collision
- * - 3 distinct multi-person Media Crews (2-person Stadium Sign, 3-person Press Room, 3-person Fan Plaza/Main Gate)
+ * Stylized composite Emergency Fire Truck (faces +Z forward).
+ */
+function createFireTruck({ headlightMat, taillightMat, isSoftwareGl }) {
+  const root = new THREE.Group();
+  const redMat = new THREE.MeshStandardMaterial({ color: "#b82020", roughness: 0.34, metalness: 0.38 });
+  const silverMat = new THREE.MeshStandardMaterial({ color: "#c9cfd4", roughness: 0.32, metalness: 0.68 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: "#1a1e21", roughness: 0.68 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: "#1c2d38", roughness: 0.1, metalness: 0.8 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: "#f2f2ee", roughness: 0.45 });
+
+  // Chassis base
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.42, 7.6), darkMat);
+  chassis.position.y = 0.68; chassis.castShadow = !isSoftwareGl; root.add(chassis);
+
+  // Rear equipment body with silver roll-up shutters & white stripe
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.44, 1.95, 5.1), redMat);
+  body.position.set(0, 1.82, -1.25); body.castShadow = !isSoftwareGl; body.receiveShadow = true; root.add(body);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.22, 5.14), whiteMat);
+  stripe.position.set(0, 1.48, -1.25); root.add(stripe);
+  for (const sx of [-1.23, 1.23]) {
+    for (const sz of [-2.4, -0.4]) {
+      const shutter = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.28, 1.42), silverMat);
+      shutter.position.set(sx, 1.72, sz); root.add(shutter);
+    }
+  }
+
+  // Forward crew cab
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(2.36, 2.05, 2.25), redMat);
+  cab.position.set(0, 1.86, 2.55); cab.castShadow = !isSoftwareGl; root.add(cab);
+  const wind = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.88, 0.08), glassMat);
+  wind.position.set(0, 2.24, 3.68); root.add(wind);
+  for (const sx of [-1.20, 1.20]) {
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.82, 1.25), glassMat);
+    sw.position.set(sx, 2.24, 2.7); root.add(sw);
+  }
+  const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.34, 0.28), silverMat);
+  bumper.position.set(0, 0.72, 3.84); root.add(bumper);
+
+  // Roof ladder rack
+  const railL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.14, 5.4), silverMat);
+  railL.position.set(-0.42, 2.95, -0.8);
+  const railR = railL.clone(); railR.position.x = 0.42;
+  root.add(railL, railR);
+  for (let rz = -3.1; rz <= 1.5; rz += 0.65) {
+    const rung = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.07, 0.07), silverMat);
+    rung.position.set(0, 2.95, rz); root.add(rung);
+  }
+
+  // Headlights, taillights & roof red beacon bar
+  for (const sx of [-0.85, 0.85]) {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.08), headlightMat);
+    hl.position.set(sx, 1.18, 3.69); root.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.08), taillightMat);
+    tl.position.set(sx, 1.18, -3.82); root.add(tl);
+  }
+  const beaconMat = new THREE.MeshStandardMaterial({
+    color: "#ff2626", emissive: new THREE.Color("#ff1f1f"), emissiveIntensity: 0.4, roughness: 0.2,
+  });
+  const beaconBar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16, 0.32), beaconMat);
+  beaconBar.position.set(0, 2.98, 2.95); root.add(beaconBar);
+
+  // 6 heavy wheels
+  const wheelGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.32, 12);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const hubGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.34, 8);
+  hubGeo.rotateZ(Math.PI / 2);
+  for (const wz of [2.55, -0.85, -2.25]) {
+    for (const sx of [-1.22, 1.22]) {
+      const wg = new THREE.Group();
+      wg.position.set(sx, 0.48, wz);
+      wg.add(new THREE.Mesh(wheelGeo, darkMat));
+      wg.add(new THREE.Mesh(hubGeo, silverMat));
+      root.add(wg);
+    }
+  }
+  return { root, beaconMat };
+}
+
+/**
+ * Stylized composite Emergency Ambulance (faces +Z forward).
+ */
+function createAmbulance({ headlightMat, taillightMat, isSoftwareGl }) {
+  const root = new THREE.Group();
+  const whiteMat = new THREE.MeshStandardMaterial({ color: "#f2f3f0", roughness: 0.32, metalness: 0.12 });
+  const redMat = new THREE.MeshStandardMaterial({ color: "#cc2222", roughness: 0.35 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: "#191c1e", roughness: 0.72 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: "#1c2d38", roughness: 0.1, metalness: 0.8 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: "#c2c7cc", roughness: 0.3, metalness: 0.75 });
+
+  // Patient box
+  const box = new THREE.Mesh(new THREE.BoxGeometry(2.16, 1.88, 3.65), whiteMat);
+  box.position.set(0, 1.48, -0.95); box.castShadow = !isSoftwareGl; box.receiveShadow = true; root.add(box);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.20, 0.22, 3.68), redMat);
+  stripe.position.set(0, 1.18, -0.95); root.add(stripe);
+
+  // Red Cross emblem on both sides & rear
+  for (const sx of [-1.10, 1.10]) {
+    const v = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.68, 0.20), redMat);
+    v.position.set(sx, 1.76, -0.95);
+    const h = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.20, 0.68), redMat);
+    h.position.set(sx, 1.76, -0.95);
+    root.add(v, h);
+  }
+  const rv = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.56, 0.04), redMat);
+  rv.position.set(0, 1.78, -2.79);
+  const rh = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.18, 0.04), redMat);
+  rh.position.set(0, 1.78, -2.79);
+  root.add(rv, rh);
+
+  // Forward van cab
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(2.04, 1.48, 1.75), whiteMat);
+  cab.position.set(0, 1.28, 1.65); cab.castShadow = !isSoftwareGl; root.add(cab);
+  const wind = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.64, 0.08), glassMat);
+  wind.position.set(0, 1.62, 2.53); root.add(wind);
+
+  const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.26, 0.2), darkMat);
+  bumper.position.set(0, 0.58, 2.55); root.add(bumper);
+
+  for (const sx of [-0.72, 0.72]) {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.15, 0.08), headlightMat);
+    hl.position.set(sx, 0.96, 2.54); root.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.15, 0.08), taillightMat);
+    tl.position.set(sx, 0.96, -2.79); root.add(tl);
+  }
+
+  const beaconMat = new THREE.MeshStandardMaterial({
+    color: "#2a7bff", emissive: new THREE.Color("#1f75ff"), emissiveIntensity: 0.4, roughness: 0.2,
+  });
+  const beaconBar = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.14, 0.28), beaconMat);
+  beaconBar.position.set(0, 2.50, 0.48); root.add(beaconBar);
+
+  const wheelGeo = new THREE.CylinderGeometry(0.39, 0.39, 0.26, 12);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const hubGeo = new THREE.CylinderGeometry(0.20, 0.20, 0.28, 8);
+  hubGeo.rotateZ(Math.PI / 2);
+  for (const [wx, wz] of [[-1.06, 1.55], [1.06, 1.55], [-1.06, -1.65], [1.06, -1.65]]) {
+    const wg = new THREE.Group();
+    wg.position.set(wx, 0.39, wz);
+    wg.add(new THREE.Mesh(wheelGeo, darkMat));
+    wg.add(new THREE.Mesh(hubGeo, rimMat));
+    root.add(wg);
+  }
+  return { root, beaconMat };
+}
+
+/**
+ * Stylized OB Broadcast TV Van with dish antenna & mast (for P18 Media Yard).
+ */
+function createObBroadcastVan({ obDecalTex, darkMetalMat, goldMat, headlightMat, taillightMat, isSoftwareGl }) {
+  const root = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: "#e8eae6", roughness: 0.36, metalness: 0.25 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: "#1c2d38", roughness: 0.1, metalness: 0.8 });
+  const rubberMat = new THREE.MeshStandardMaterial({ color: "#181a1c", roughness: 0.9 });
+
+  const box = new THREE.Mesh(new THREE.BoxGeometry(2.34, 2.35, 5.2), bodyMat);
+  box.position.set(0, 1.66, -0.75); box.castShadow = !isSoftwareGl; box.receiveShadow = true; root.add(box);
+  const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(2.40, 0.12, 5.26), darkMetalMat);
+  roofTrim.position.set(0, 2.86, -0.75); root.add(roofTrim);
+
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.72, 1.7), bodyMat);
+  cab.position.set(0, 1.36, 2.65); cab.castShadow = !isSoftwareGl; root.add(cab);
+  const wind = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.72, 0.08), glassMat);
+  wind.position.set(0, 1.76, 3.51); root.add(wind);
+
+  if (obDecalTex) {
+    const dMat = new THREE.MeshStandardMaterial({ map: obDecalTex, roughness: 0.35 });
+    const dL = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.95), dMat);
+    dL.position.set(-1.19, 1.74, -0.75); dL.rotation.y = -Math.PI / 2; root.add(dL);
+    const dR = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.95), dMat);
+    dR.position.set(1.19, 1.74, -0.75); dR.rotation.y = Math.PI / 2; root.add(dR);
+  }
+
+  // Parabolic satellite dish on roof
+  const dishPivot = new THREE.Group();
+  dishPivot.position.set(0, 3.22, -1.65);
+  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.55, 10), darkMetalMat);
+  ped.position.y = -0.18; dishPivot.add(ped);
+  const dish = new THREE.Mesh(
+    new THREE.SphereGeometry(0.95, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.36),
+    new THREE.MeshStandardMaterial({ color: "#f0f2ee", roughness: 0.4, side: THREE.DoubleSide }),
+  );
+  dish.rotation.x = Math.PI * 0.72;
+  dish.position.y = 0.42;
+  dishPivot.add(dish);
+  const feed = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.65, 8), goldMat);
+  feed.position.set(0, 0.68, 0.55); feed.rotation.x = 0.72; dishPivot.add(feed);
+  root.add(dishPivot);
+
+  // Telescoping broadcast mast with blinking aviation LED
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.10, 3.8, 8), darkMetalMat);
+  mast.position.set(0.75, 4.7, 0.85); root.add(mast);
+  const mastLedMat = new THREE.MeshStandardMaterial({
+    color: "#ff2a2a", emissive: new THREE.Color("#ff1a1a"), emissiveIntensity: 3.0, roughness: 0.2,
+  });
+  const mastLed = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 8), mastLedMat);
+  mastLed.position.set(0.75, 6.65, 0.85); root.add(mastLed);
+
+  for (const sx of [-0.78, 0.78]) {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.08), headlightMat);
+    hl.position.set(sx, 0.98, 3.52); root.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.08), taillightMat);
+    tl.position.set(sx, 1.02, -3.37); root.add(tl);
+  }
+  const wGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.28, 12);
+  wGeo.rotateZ(Math.PI / 2);
+  for (const [wx, wz] of [[-1.18, 2.35], [1.18, 2.35], [-1.18, -1.85], [1.18, -1.85]]) {
+    const wh = new THREE.Mesh(wGeo, rubberMat);
+    wh.position.set(wx, 0.42, wz); root.add(wh);
+  }
+  return { root, dishPivot, mastLedMat };
+}
+
+/**
+ * Living autonomous KTFC Master Plan v2 Campus (640m x 540m):
+ * - P02 Fan Plaza & Open-Air LED Concert Stage (0, +95, 120×70m) + Stats Board + Photo Wall
+ * - P06 Walled Car Parking Lot (-122, +190, 115×65m), 16 exact bays (2.7×5.4m), North Gate boom barrier
+ * - P07 Security Office & Complaints HQ (-32, +185, 38×40m)
+ * - P08 Fire & Ambulance Emergency Bay (+32, +185, 38×40m) with Fire Truck & Ambulance
+ * - P18 Media Press Room & OB Van Yard (+160, +95, 65×60m) with OB Broadcast Van
+ * - Endless South Highway left-lane India/Kerala traffic + 2 flashing KTFC Security Patrol SUVs
+ * - 12 uniform 1.75m Fan NPCs + 3 event-reactive Media Crews (8 NPCs)
  */
 export function buildLivingCampus(
   parent,
-  { concreteMat, darkMetalMat, goldMat, woodMat, isSoftwareGl = false, maxAniso = 4, collision = null },
+  { concreteMat, darkMetalMat, goldMat, isSoftwareGl = false, maxAniso = 4, collision = null },
 ) {
   const group = new THREE.Group();
   group.name = "KTFC_LivingCampusAI";
@@ -434,7 +635,7 @@ export function buildLivingCampus(
   const blueGlowTex = createBlueGlowTexture();
 
   // ---------------------------------------------------------------------------
-  // 1. Walled Parking Lot (x ∈ [-58..-10], z ∈ [64..130]) + Exact 20-Bay Grid (2.75m x 5.45m)
+  // 1. P06 Walled Car Parking Lot (-122, +190, 115×65m) — North Gate at (-122, 159)
   // ---------------------------------------------------------------------------
   const addWallSeg = (x1, z1, x2, z2) => {
     const dx = x2 - x1, dz = z2 - z1;
@@ -465,31 +666,34 @@ export function buildLivingCampus(
     );
   };
 
-  addWallSeg(-58, 64, -10, 64);
-  addWallSeg(-58, 130, -10, 130);
-  addWallSeg(-58, 64, -58, 130);
-  addWallSeg(-10, 64, -10, 82);
-  addWallSeg(-10, 94, -10, 130);
+  // Perimeter wall leaving wide North Gate opening x ∈ [-129..-115] at z = 159
+  addWallSeg(-178, 159, -129, 159);
+  addWallSeg(-115, 159, -66, 159);
+  addWallSeg(-178, 221, -66, 221);
+  addWallSeg(-178, 159, -178, 221);
+  addWallSeg(-66, 159, -66, 221);
 
   const pillarGeo = new THREE.BoxGeometry(0.76, 1.72, 0.76);
   const pCapGeo = new THREE.BoxGeometry(0.92, 0.14, 0.92);
-  for (const [px, pz] of [[-58, 64], [-10, 64], [-58, 130], [-10, 130], [-10, 82], [-10, 94]]) {
+  for (const [px, pz] of [
+    [-178, 159], [-66, 159], [-178, 221], [-66, 221], [-129, 159], [-115, 159],
+  ]) {
     const p = new THREE.Mesh(pillarGeo, darkMetalMat);
     p.position.set(px, 0.86, pz); p.castShadow = !isSoftwareGl; group.add(p);
     const c = new THREE.Mesh(pCapGeo, goldMat);
     c.position.set(px, 1.76, pz); group.add(c);
   }
 
-  // Exact 1:1 metric 16 perpendicular stalls (8 per bank, ~2.75m x 5.45m) along central E-W aisle (z = 88)
-  const STALL_W = 2.75;
-  const STALL_L = 5.45;
-  const STALL_XS = [-18.0, -21.2, -24.4, -27.6, -30.8, -34.0, -37.2, -40.4];
+  // Exact 1:1 metric 16 perpendicular bays (2.7m × 5.4m) flanking wide 12m North Gate throat
+  const STALL_W = 2.7;
+  const STALL_L = 5.4;
+  const STALL_XS = [-139.0, -135.8, -132.6, -129.4, -114.6, -111.4, -108.2, -105.0];
   const PARKING_BAYS = [];
   for (const bx of STALL_XS) {
-    PARKING_BAYS.push({ x: bx, z: 76.8, heading: Math.PI, bank: "N", occupiedBy: null });
+    PARKING_BAYS.push({ x: bx, z: 178.4, heading: Math.PI, bank: "N", occupiedBy: null });
   }
   for (const bx of STALL_XS) {
-    PARKING_BAYS.push({ x: bx, z: 99.2, heading: 0, bank: "S", occupiedBy: null });
+    PARKING_BAYS.push({ x: bx, z: 201.6, heading: 0, bank: "S", occupiedBy: null });
   }
 
   const lineMat = new THREE.MeshStandardMaterial({ color: "#e8e8e0", roughness: 0.72 });
@@ -502,13 +706,13 @@ export function buildLivingCampus(
     for (const sx of [-STALL_W / 2, STALL_W / 2]) {
       const l = new THREE.Mesh(sideLineGeo, lineMat);
       l.rotation.x = -Math.PI / 2;
-      l.position.set(bay.x + sx, 0.041, bay.z);
+      l.position.set(bay.x + sx, 0.044, bay.z);
       group.add(l);
     }
     const backZ = bay.bank === "N" ? bay.z - STALL_L / 2 : bay.z + STALL_L / 2;
     const bk = new THREE.Mesh(backLineGeo, lineMat);
     bk.rotation.x = -Math.PI / 2;
-    bk.position.set(bay.x, 0.041, backZ);
+    bk.position.set(bay.x, 0.044, backZ);
     group.add(bk);
 
     const stopZ = bay.bank === "N" ? bay.z - STALL_L / 2 + 0.66 : bay.z + STALL_L / 2 - 0.66;
@@ -516,16 +720,16 @@ export function buildLivingCampus(
     stop.position.set(bay.x, 0.065, stopZ);
     group.add(stop);
   }
-  for (let dx = -12; dx >= -52; dx -= 4.5) {
+  for (let dx = -170; dx <= -74; dx += 4.8) {
     const dash = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.13), centerDashMat);
     dash.rotation.x = -Math.PI / 2;
-    dash.position.set(dx, 0.041, 88);
+    dash.position.set(dx, 0.044, 190);
     group.add(dash);
   }
 
-  // Security Guard Booth at (-10.2, 79.4)
+  // P06 Security Guard Booth at (-131.6, 161.8) + Standing Guard
   const booth = new THREE.Group();
-  booth.position.set(-10.2, 0, 79.4);
+  booth.position.set(-131.6, 0, 161.8);
   const bBody = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.55, 2.8), darkMetalMat);
   bBody.position.y = 1.28; bBody.castShadow = true; booth.add(bBody);
   const bGlass = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.05, 2.4), boothWinMat);
@@ -535,132 +739,124 @@ export function buildLivingCampus(
   const bTrim = new THREE.Mesh(new THREE.BoxGeometry(3.26, 0.09, 3.46), goldMat);
   bTrim.position.y = 2.8; booth.add(bTrim);
   group.add(booth);
-  wallObstacles.push({ minX: -12.0, maxX: -8.5, minZ: 77.6, maxZ: 81.2 });
-  collision?.addBox(-11.6, 77.8, -8.8, 81.0, "parking_guard_booth");
+  wallObstacles.push({ minX: -133.2, maxX: -130.0, minZ: 160.2, maxZ: 163.4 });
+  collision?.addBox(-133.0, 160.3, -130.2, 163.3, "parking_guard_booth");
 
-  // Standing Gate Guard outside Parking booth (1.75m, solid actor collision!)
   const gateGuard = createNpcMesh({
     shirtColor: "#141719", pantsColor: "#111315", skinColor: "#a87450", role: "guard",
   });
-  gateGuard.root.position.set(-7.9, 0.04, 81.0);
-  gateGuard.root.rotation.y = Math.PI * 0.42;
+  gateGuard.root.position.set(-129.4, 0.04, 164.2);
+  gateGuard.root.rotation.y = Math.PI * 0.82;
   group.add(gateGuard.root);
   collision?.addDynamicCircle(() => gateGuard.root.position, 0.42, "parking_guard");
 
-  // Striped Animated Boom Barrier Arm pivoted at (-9.9, 1.05, 82.8)
+  // Striped Animated Boom Barrier Arm pivoted at (-128.6, 1.05, 160.0), extending East across +X
   const barrierPivot = new THREE.Group();
-  barrierPivot.position.set(-9.9, 1.05, 82.8);
+  barrierPivot.position.set(-128.6, 1.05, 160.0);
   const barrierMount = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.15, 0.45), goldMat);
-  barrierMount.position.set(-9.9, 0.57, 82.65);
+  barrierMount.position.set(-128.75, 0.57, 160.0);
   group.add(barrierMount);
-  collision?.addBoxCentered(-9.9, 82.65, 0.55, 0.55, "barrier_mount");
+  collision?.addBoxCentered(-128.75, 160.0, 0.55, 0.55, "barrier_mount");
 
-  const armLen = 9.6;
-  const stripeCount = 8;
+  const armLen = 13.0;
+  const stripeCount = 10;
   const segLen = armLen / stripeCount;
   const redStripeMat = new THREE.MeshStandardMaterial({ color: "#cf3126", roughness: 0.42 });
   const whtStripeMat = new THREE.MeshStandardMaterial({ color: "#f3f1e9", roughness: 0.42 });
   for (let i = 0; i < stripeCount; i++) {
     const seg = new THREE.Mesh(
-      new THREE.BoxGeometry(0.11, 0.14, segLen),
+      new THREE.BoxGeometry(segLen, 0.14, 0.11),
       i % 2 === 0 ? redStripeMat : whtStripeMat,
     );
-    seg.position.set(0, 0, segLen * (i + 0.5));
+    seg.position.set(segLen * (i + 0.5), 0, 0);
     seg.castShadow = !isSoftwareGl;
     barrierPivot.add(seg);
   }
-  const cwBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.9), darkMetalMat);
-  cwBox.position.set(0, 0, -0.45);
+  const cwBox = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.24, 0.24), darkMetalMat);
+  cwBox.position.set(-0.45, 0, 0);
   barrierPivot.add(cwBox);
   group.add(barrierPivot);
 
   let barrierAngle = 0;
-  const gateCenter = new THREE.Vector3(-10, 0, 88);
+  const gateCenter = new THREE.Vector3(-122, 0, 159.5);
 
   // ---------------------------------------------------------------------------
-  // 2. Fan Plaza: Large Open-Air LED Concert Stage, Live Stats Board & Photo Wall
-  //    (Pavilion/Gazebo completely removed!)
+  // 2. P02 Fan Plaza & Open-Air LED Concert Stage (0, +95, 120×70m)
   // ---------------------------------------------------------------------------
   const stage = new THREE.Group();
-  stage.position.set(34, 0, 80);
+  stage.position.set(0, 0, 76);
 
-  // Raised black & gold platform deck (18m x 9.6m, height 1.0m)
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(18, 1.0, 9.6), darkMetalMat);
-  deck.position.y = 0.5; deck.castShadow = !isSoftwareGl; deck.receiveShadow = true; stage.add(deck);
-  const deckTrim = new THREE.Mesh(new THREE.BoxGeometry(18.24, 0.14, 9.84), goldMat);
-  deckTrim.position.y = 0.96; stage.add(deckTrim);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(20, 1.05, 10.4), darkMetalMat);
+  deck.position.y = 0.525; deck.castShadow = !isSoftwareGl; deck.receiveShadow = true; stage.add(deck);
+  const deckTrim = new THREE.Mesh(new THREE.BoxGeometry(20.26, 0.14, 10.66), goldMat);
+  deckTrim.position.y = 1.02; stage.add(deckTrim);
 
-  // Front access steps
-  for (const sx of [-5.8, 5.8]) {
+  for (const sx of [-6.4, 6.4]) {
     for (let st = 0; st < 3; st++) {
       const stepMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(2.4, 0.25, 0.45 + (2 - st) * 0.35),
+        new THREE.BoxGeometry(2.6, 0.26, 0.45 + (2 - st) * 0.35),
         st % 2 === 0 ? darkMetalMat : goldMat,
       );
-      stepMesh.position.set(sx, 0.125 + st * 0.28, 4.95 + (2 - st) * 0.22);
+      stepMesh.position.set(sx, 0.13 + st * 0.3, 5.35 + (2 - st) * 0.22);
       stepMesh.receiveShadow = true;
       stage.add(stepMesh);
     }
   }
 
-  // Open steel side lighting truss towers + overhead front light truss bridge (NO solid roof box!)
+  // Open steel side lighting truss towers + front overhead bridge (NO solid roof box)
   const trussMat = new THREE.MeshStandardMaterial({ color: "#2d3338", roughness: 0.34, metalness: 0.84 });
   for (const side of [-1, 1]) {
-    const tx = side * 8.6;
-    for (const tz of [-4.1, 4.1]) {
+    const tx = side * 9.5;
+    for (const tz of [-4.5, 4.5]) {
       for (const ox of [-0.22, 0.22]) {
         for (const oz of [-0.22, 0.22]) {
-          const chord = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 7.6, 6), trussMat);
-          chord.position.set(tx + ox, 4.8, tz + oz);
+          const chord = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 8.2, 6), trussMat);
+          chord.position.set(tx + ox, 5.1, tz + oz);
           chord.castShadow = !isSoftwareGl;
           stage.add(chord);
         }
       }
-      for (let ry = 1.6; ry <= 8.2; ry += 1.2) {
+      for (let ry = 1.8; ry <= 8.8; ry += 1.25) {
         const ring = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.06, 0.52), trussMat);
         ring.position.set(tx, ry, tz);
         stage.add(ring);
       }
     }
-    // Tall line-array speaker stack suspended from side wing
     for (let sp = 0; sp < 5; sp++) {
       const cab = new THREE.Mesh(
-        new THREE.BoxGeometry(1.15, 0.48, 0.72),
+        new THREE.BoxGeometry(1.22, 0.5, 0.74),
         new THREE.MeshStandardMaterial({ color: "#121517", roughness: 0.6, metalness: 0.25 }),
       );
-      cab.position.set(side * 8.0, 5.2 - sp * 0.56, 3.2);
+      cab.position.set(side * 8.8, 5.6 - sp * 0.58, 3.6);
       cab.rotation.x = 0.06 + sp * 0.04;
       cab.castShadow = !isSoftwareGl;
       stage.add(cab);
-      const grille = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.34, 0.05), goldMat);
-      grille.position.set(side * 8.0, 5.2 - sp * 0.56, 3.57);
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.35, 0.05), goldMat);
+      grille.position.set(side * 8.8, 5.6 - sp * 0.58, 3.98);
       stage.add(grille);
     }
   }
-  // Open overhead lighting bridge connecting the front truss towers
-  for (const oy of [8.25, 8.75]) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(17.7, 0.14, 0.14), trussMat);
-    beam.position.set(0, oy, 4.1);
+  for (const oy of [8.75, 9.25]) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(19.5, 0.14, 0.14), trussMat);
+    beam.position.set(0, oy, 4.5);
     stage.add(beam);
   }
-  for (let bx = -7.6; bx <= 7.6; bx += 1.9) {
+  for (let bx = -8.4; bx <= 8.4; bx += 2.1) {
     const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.08), trussMat);
-    strut.position.set(bx, 8.5, 4.1);
+    strut.position.set(bx, 9.0, 4.5);
     stage.add(strut);
   }
 
-  // 4 angled stage wedge monitors along front edge
-  for (const mx of [-5.2, -1.8, 1.8, 5.2]) {
+  for (const mx of [-5.8, -1.9, 1.9, 5.8]) {
     const mon = new THREE.Mesh(
-      new THREE.BoxGeometry(1.05, 0.36, 0.58),
+      new THREE.BoxGeometry(1.08, 0.36, 0.58),
       new THREE.MeshStandardMaterial({ color: "#16191b", roughness: 0.72 }),
     );
-    mon.position.set(mx, 1.18, 4.05);
+    mon.position.set(mx, 1.24, 4.35);
     mon.rotation.x = -0.32;
     stage.add(mon);
   }
 
-  // Giant glowing LED Backdrop Wall displaying "KERALA TUSKERS FC"
   const ledWall = createStageLedTexture(maxAniso);
   const ledWallMat = new THREE.MeshStandardMaterial({
     map: ledWall.texture,
@@ -670,72 +866,60 @@ export function buildLivingCampus(
     roughness: 0.25,
     metalness: 0.12,
   });
-  const ledBackFrame = new THREE.Mesh(new THREE.BoxGeometry(16.8, 6.2, 0.34), darkMetalMat);
-  ledBackFrame.position.set(0, 4.15, -4.1);
+  const ledBackFrame = new THREE.Mesh(new THREE.BoxGeometry(18.6, 6.8, 0.34), darkMetalMat);
+  ledBackFrame.position.set(0, 4.45, -4.45);
   ledBackFrame.castShadow = !isSoftwareGl;
   stage.add(ledBackFrame);
-  const ledFace = new THREE.Mesh(new THREE.PlaneGeometry(16.4, 5.8), ledWallMat);
-  ledFace.position.set(0, 4.15, -3.91);
+  const ledFace = new THREE.Mesh(new THREE.PlaneGeometry(18.1, 6.35), ledWallMat);
+  ledFace.position.set(0, 4.45, -4.26);
   stage.add(ledFace);
 
-  // Sweeping colored stage spotlights (cones/beams + emissive fixtures + soft party point light)
   const beamColors = ["#e840ac", "#ffd454", "#38d6ff"];
   const partySpotBeams = [];
   const partyBulbMats = [];
   for (let i = 0; i < 3; i++) {
-    const bx = (i - 1) * 5.2;
+    const bx = (i - 1) * 5.6;
     const bulbMat = new THREE.MeshStandardMaterial({
-      color: beamColors[i],
-      emissive: new THREE.Color(beamColors[i]),
-      emissiveIntensity: 0.2,
-      roughness: 0.15,
+      color: beamColors[i], emissive: new THREE.Color(beamColors[i]), emissiveIntensity: 0.2, roughness: 0.15,
     });
     partyBulbMats.push(bulbMat);
     const housing = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 0.28), darkMetalMat);
-    housing.position.set(bx, 8.1, 4.1);
-    stage.add(housing);
+    housing.position.set(bx, 8.6, 4.5); stage.add(housing);
     const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.14), bulbMat);
-    lens.position.set(bx, 7.98, 4.1);
-    lens.rotation.x = Math.PI / 2;
-    stage.add(lens);
+    lens.position.set(bx, 8.48, 4.5); lens.rotation.x = Math.PI / 2; stage.add(lens);
 
     const beamPivot = new THREE.Group();
-    beamPivot.position.set(bx, 8.0, 4.1);
-    const coneGeo = new THREE.ConeGeometry(2.8, 12.5, 16, 1, true);
-    coneGeo.translate(0, -6.25, 0);
+    beamPivot.position.set(bx, 8.5, 4.5);
+    const coneGeo = new THREE.ConeGeometry(3.1, 13.5, 16, 1, true);
+    coneGeo.translate(0, -6.75, 0);
     const coneMat = new THREE.MeshBasicMaterial({
-      color: beamColors[i],
-      transparent: true,
-      opacity: 0.0,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
+      color: beamColors[i], transparent: true, opacity: 0.0, depthWrite: false,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
-    const cone = new THREE.Mesh(coneGeo, coneMat);
-    beamPivot.add(cone);
+    beamPivot.add(new THREE.Mesh(coneGeo, coneMat));
     stage.add(beamPivot);
     partySpotBeams.push({ pivot: beamPivot, mat: coneMat, phase: i * 2.1 });
   }
-  const partyPointLight = !isSoftwareGl ? new THREE.PointLight("#ffd454", 0, 32, 1.5) : null;
+  const partyPointLight = !isSoftwareGl ? new THREE.PointLight("#ffd454", 0, 38, 1.5) : null;
   if (partyPointLight) {
-    partyPointLight.position.set(0, 6.2, 5.5);
+    partyPointLight.position.set(0, 6.8, 6.2);
     stage.add(partyPointLight);
   }
-  for (const lx of [-6.8, -3.4, 0, 3.4, 6.8]) {
+  for (const lx of [-7.6, -3.8, 0, 3.8, 7.6]) {
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.16, 0.22), stageLightMat);
-    bar.position.set(lx, 8.05, 4.35);
+    bar.position.set(lx, 8.55, 4.75);
     stage.add(bar);
   }
 
   group.add(stage);
-  wallObstacles.push({ minX: 24.7, maxX: 43.3, minZ: 74.8, maxZ: 85.4 });
-  collision?.addBox(24.9, 75.1, 43.1, 84.9, "concert_stage");
+  wallObstacles.push({ minX: -10.3, maxX: 10.3, minZ: 70.6, maxZ: 81.6 });
+  collision?.addBox(-10.1, 70.8, 10.1, 81.2, "concert_stage");
 
-  // Digital LED Live Stats Board in Fan Plaza (fetches ./data.json with safe defaults)
+  // Live data.json Stats Board at (30, 0, 112)
   const statsBoardTex = createStatsBoardTexture(maxAniso);
   const statsBoardGroup = new THREE.Group();
-  statsBoardGroup.position.set(46, 0, 108);
-  statsBoardGroup.rotation.y = -Math.PI * 0.65;
+  statsBoardGroup.position.set(30, 0, 112);
+  statsBoardGroup.rotation.y = -Math.PI * 0.22;
   for (const px of [-2.4, 2.4]) {
     const footing = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.28, 0.7), darkMetalMat);
     footing.position.set(px, 0.14, 0); statsBoardGroup.add(footing);
@@ -747,43 +931,34 @@ export function buildLivingCampus(
   const sbTrim = new THREE.Mesh(new THREE.BoxGeometry(6.78, 4.46, 0.24), goldMat);
   sbTrim.position.y = 3.55; statsBoardGroup.add(sbTrim);
   const sbMat = new THREE.MeshStandardMaterial({
-    map: statsBoardTex.texture,
-    emissive: new THREE.Color("#d9c275"),
-    emissiveMap: statsBoardTex.texture,
-    emissiveIntensity: 0.48,
-    roughness: 0.22,
+    map: statsBoardTex.texture, emissive: new THREE.Color("#d9c275"),
+    emissiveMap: statsBoardTex.texture, emissiveIntensity: 0.48, roughness: 0.22,
   });
   for (const [sz, srot] of [[0.19, 0], [-0.19, Math.PI]]) {
     const face = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 4.0), sbMat);
     face.position.set(0, 3.55, sz); face.rotation.y = srot; statsBoardGroup.add(face);
   }
   group.add(statsBoardGroup);
-  collision?.addBoxCentered(46, 108, 4.8, 4.8, "stats_board");
+  collision?.addBoxCentered(30, 112, 5.2, 4.0, "stats_board");
 
-  // Fetch ./data.json asynchronously with safe built-in defaults
   const defaultStats = {
-    day: 4,
-    audienceFund: "₹1,45,500",
-    mysterySponsor: "₹100 Cr",
-    squad: "25/25",
-    updatedLabel: "KTFC LIVE CAMPUS FEED",
+    day: 4, audienceFund: "₹1,45,500", mysterySponsor: "₹100 Cr", squad: "25/25", updatedLabel: "KTFC LIVE CAMPUS FEED",
   };
   statsBoardTex.draw(defaultStats);
   if (typeof fetch === "function") {
     fetch("./data.json", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data && typeof data === "object") {
-          statsBoardTex.draw({ ...defaultStats, ...data });
-        }
+        if (data && typeof data === "object") statsBoardTex.draw({ ...defaultStats, ...data });
       })
       .catch(() => {});
   }
 
-  // Sponsor Photo Wall (preserved at (20, 0, 67.5) with PNG capture support)
-  const photoWallPos = { x: 20, z: 67.5 };
+  // Sponsor Photo Wall at (-28, 0, 112) with PNG capture support
+  const photoWallPos = { x: -28, z: 112 };
   const photoWall = new THREE.Group();
   photoWall.position.set(photoWallPos.x, 0, photoWallPos.z);
+  photoWall.rotation.y = Math.PI * 0.14;
   const pwBase = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.26, 0.72), darkMetalMat);
   pwBase.position.y = 0.13; photoWall.add(pwBase);
   const pwFrame = new THREE.Mesh(new THREE.BoxGeometry(9.6, 3.4, 0.28), darkMetalMat);
@@ -795,52 +970,157 @@ export function buildLivingCampus(
     face.position.set(0, 1.85, pz); face.rotation.y = rot; photoWall.add(face);
   }
   group.add(photoWall);
-  collision?.addBoxCentered(photoWallPos.x, photoWallPos.z, 9.8, 0.85, "sponsor_photo_wall");
+  collision?.addBoxCentered(photoWallPos.x, photoWallPos.z, 9.6, 2.2, "sponsor_photo_wall");
 
-  // KTFC Security Office & Complaints Building near Main Gate / Parking Lot edge (-20, 0, 140)
+  // ---------------------------------------------------------------------------
+  // 3. P07 KTFC Security Office & Complaints HQ (-32, +185, 38×40m)
+  // ---------------------------------------------------------------------------
   const secOffice = new THREE.Group();
-  secOffice.position.set(-20, 0, 140);
-  const secApron = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.1, 8.6), concreteMat);
-  secApron.position.set(0, 0.05, -0.8); secApron.receiveShadow = true; secOffice.add(secApron);
-  const secBody = new THREE.Mesh(new THREE.BoxGeometry(10.2, 3.8, 5.8), darkMetalMat);
-  secBody.position.set(0, 1.9, 0); secBody.castShadow = !isSoftwareGl; secBody.receiveShadow = true; secOffice.add(secBody);
-  const secGlass = new THREE.Mesh(new THREE.BoxGeometry(9.0, 2.2, 0.18), boothWinMat);
-  secGlass.position.set(0, 1.9, -2.92); secOffice.add(secGlass);
-  const secRoof = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.3, 6.8), darkMetalMat);
-  secRoof.position.set(0, 3.95, -0.1); secRoof.castShadow = !isSoftwareGl; secOffice.add(secRoof);
-  const secRoofTrim = new THREE.Mesh(new THREE.BoxGeometry(11.16, 0.1, 6.96), goldMat);
-  secRoofTrim.position.set(0, 4.14, -0.1); secOffice.add(secRoofTrim);
+  secOffice.position.set(-32, 0, 185);
+  secOffice.rotation.y = -Math.PI / 2; // Local front (-Z) faces East (+X) toward South Main Avenue
 
-  // Roof fascia sign: "KTFC SECURITY OFFICE & COMPLAINTS"
+  const secBody = new THREE.Mesh(new THREE.BoxGeometry(16, 4.4, 10), darkMetalMat);
+  secBody.position.set(0, 2.2, 0); secBody.castShadow = !isSoftwareGl; secBody.receiveShadow = true; secOffice.add(secBody);
+  const secGlass = new THREE.Mesh(new THREE.BoxGeometry(13.8, 2.5, 0.2), boothWinMat);
+  secGlass.position.set(0, 2.1, -5.02); secOffice.add(secGlass);
+  const secRoof = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.36, 11.4), darkMetalMat);
+  secRoof.position.set(0, 4.58, -0.2); secRoof.castShadow = !isSoftwareGl; secOffice.add(secRoof);
+  const secRoofTrim = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.12, 11.6), goldMat);
+  secRoofTrim.position.set(0, 4.82, -0.2); secOffice.add(secRoofTrim);
+
   const secSignTex = createSecurityOfficeSignTexture(maxAniso);
   const secSignMat = new THREE.MeshStandardMaterial({
     map: secSignTex, emissive: new THREE.Color("#d9c275"), emissiveMap: secSignTex, emissiveIntensity: 0.4, roughness: 0.32,
   });
-  const secSign = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 1.65), secSignMat);
-  secSign.position.set(0, 4.95, -2.8); secSign.rotation.y = Math.PI; secOffice.add(secSign);
-  const secSignBack = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 1.65), secSignMat);
-  secSignBack.position.set(0, 4.95, -2.62); secOffice.add(secSignBack);
+  const secSign = new THREE.Mesh(new THREE.PlaneGeometry(14.6, 2.2), secSignMat);
+  secSign.position.set(0, 6.0, -5.35); secSign.rotation.y = Math.PI; secOffice.add(secSign);
+  const secSignBack = new THREE.Mesh(new THREE.PlaneGeometry(14.6, 2.2), secSignMat);
+  secSignBack.position.set(0, 6.0, -5.12); secOffice.add(secSignBack);
 
-  // Front Complaints / Help Desk Counter clearly labeled
-  const helpDesk = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.08, 0.9), darkMetalMat);
-  helpDesk.position.set(0, 0.59, -3.55); helpDesk.castShadow = !isSoftwareGl; secOffice.add(helpDesk);
-  const helpTop = new THREE.Mesh(new THREE.BoxGeometry(4.55, 0.08, 1.02), goldMat);
-  helpTop.position.set(0, 1.16, -3.55); secOffice.add(helpTop);
+  const helpDesk = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.12, 1.0), darkMetalMat);
+  helpDesk.position.set(0, 0.6, -6.1); helpDesk.castShadow = !isSoftwareGl; secOffice.add(helpDesk);
+  const helpTop = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.08, 1.16), goldMat);
+  helpTop.position.set(0, 1.18, -6.1); secOffice.add(helpTop);
   const helpSignTex = createHelpDeskTexture(maxAniso);
   const helpSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.2, 0.92),
+    new THREE.PlaneGeometry(5.2, 1.0),
     new THREE.MeshStandardMaterial({ map: helpSignTex, emissive: new THREE.Color("#d4af37"), emissiveMap: helpSignTex, emissiveIntensity: 0.25, roughness: 0.35 }),
   );
-  helpSign.position.set(0, 0.62, -4.02); helpSign.rotation.y = Math.PI; secOffice.add(helpSign);
+  helpSign.position.set(0, 0.62, -6.62); helpSign.rotation.y = Math.PI; secOffice.add(helpSign);
 
   group.add(secOffice);
-  wallObstacles.push({ minX: -25.4, maxX: -14.6, minZ: 135.8, maxZ: 143.2 });
-  collision?.addBox(-25.2, 136.0, -14.8, 143.0, "security_office");
+  wallObstacles.push({ minX: -39.0, maxX: -25.0, minZ: 176.5, maxZ: 193.5 });
+  collision?.addBox(-37.2, 176.8, -25.2, 193.2, "p07_security_office");
 
-  // 2 Main Campus Gate Security Booths + 2 Standing KTFC Security Guards (1.75m, solid actor collision!)
+  // ---------------------------------------------------------------------------
+  // 4. P08 Fire & Ambulance Emergency Bay (+32, +185, 38×40m)
+  // ---------------------------------------------------------------------------
+  const redAccentMat = new THREE.MeshStandardMaterial({ color: "#b82222", roughness: 0.42, metalness: 0.38 });
+  const emStation = new THREE.Group();
+  emStation.position.set(36, 0, 185);
+
+  // Back wall (East), North & South side walls, Roof canopy (2 open garage bays facing West!)
+  const emBack = new THREE.Mesh(new THREE.BoxGeometry(0.8, 6.2, 20), darkMetalMat);
+  emBack.position.set(6.8, 3.1, 0); emBack.castShadow = !isSoftwareGl; emBack.receiveShadow = true; emStation.add(emBack);
+  const emNorth = new THREE.Mesh(new THREE.BoxGeometry(14, 6.2, 0.8), darkMetalMat);
+  emNorth.position.set(0, 3.1, -9.6); emNorth.castShadow = !isSoftwareGl; emNorth.receiveShadow = true; emStation.add(emNorth);
+  const emSouth = emNorth.clone(); emSouth.position.z = 9.6; emStation.add(emSouth);
+  const emMidPillar = new THREE.Mesh(new THREE.BoxGeometry(1.0, 6.0, 0.9), redAccentMat);
+  emMidPillar.position.set(-6.5, 3.0, 0); emMidPillar.castShadow = !isSoftwareGl; emStation.add(emMidPillar);
+
+  const emRoof = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.65, 21.4), darkMetalMat);
+  emRoof.position.set(-0.2, 6.45, 0); emRoof.castShadow = !isSoftwareGl; emStation.add(emRoof);
+  const emFascia = new THREE.Mesh(new THREE.BoxGeometry(15.4, 0.34, 21.6), redAccentMat);
+  emFascia.position.set(-0.2, 6.86, 0); emStation.add(emFascia);
+
+  // Roof fascia sign: "FIRE & AMBULANCE EMERGENCY BAY" facing West toward South Main Avenue
+  const emSignTex = createEmergencySignTexture(maxAniso);
+  const emSignMat = new THREE.MeshStandardMaterial({
+    map: emSignTex, emissive: new THREE.Color("#ff8888"), emissiveMap: emSignTex, emissiveIntensity: 0.38, roughness: 0.32,
+  });
+  const emSignW = new THREE.Mesh(new THREE.PlaneGeometry(18.6, 2.55), emSignMat);
+  emSignW.position.set(-7.65, 8.2, 0); emSignW.rotation.y = -Math.PI / 2; emStation.add(emSignW);
+  const emSignE = new THREE.Mesh(new THREE.PlaneGeometry(18.6, 2.55), emSignMat);
+  emSignE.position.set(-7.42, 8.2, 0); emSignE.rotation.y = Math.PI / 2; emStation.add(emSignE);
+
+  // Clear fast-exit chevron lane markings leading West straight onto x = 0
+  for (let cx = -11; cx >= -21; cx -= 3.2) {
+    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 14.5), redAccentMat);
+    stripe.rotation.x = -Math.PI / 2;
+    stripe.position.set(cx, 0.044, 0);
+    emStation.add(stripe);
+    const gap = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 14.5), lineMat);
+    gap.rotation.x = -Math.PI / 2;
+    gap.position.set(cx + 0.8, 0.045, 0);
+    emStation.add(gap);
+  }
+  group.add(emStation);
+  wallObstacles.push({ minX: 41.8, maxX: 44.0, minZ: 174.8, maxZ: 195.2 });
+  collision?.addBox(42.2, 174.8, 43.8, 195.2, "p08_back_wall");
+  collision?.addBox(28.8, 174.8, 43.6, 176.2, "p08_north_wall");
+  collision?.addBox(28.8, 193.8, 43.6, 195.2, "p08_south_wall");
+
+  // Stylized Fire Truck (South Bay) & Ambulance (North Bay) facing West toward South Main Avenue
+  const fireTruck = createFireTruck({ headlightMat: vehicleHeadlightMat, taillightMat: vehicleTaillightMat, isSoftwareGl });
+  fireTruck.root.position.set(34.5, 0.04, 189.6);
+  fireTruck.root.rotation.y = -Math.PI / 2;
+  group.add(fireTruck.root);
+  collision?.addBoxCentered(34.5, 189.6, 7.8, 2.7, "fire_truck");
+
+  const ambulance = createAmbulance({ headlightMat: vehicleHeadlightMat, taillightMat: vehicleTaillightMat, isSoftwareGl });
+  ambulance.root.position.set(34.5, 0.04, 180.4);
+  ambulance.root.rotation.y = -Math.PI / 2;
+  group.add(ambulance.root);
+  collision?.addBoxCentered(34.5, 180.4, 5.8, 2.4, "ambulance");
+
+  // ---------------------------------------------------------------------------
+  // 5. P18 Media Press Room & OB Van Yard (+160, +95, 65×60m)
+  // ---------------------------------------------------------------------------
+  const pressRoom = new THREE.Group();
+  pressRoom.position.set(146, 0, 90);
+  const prBody = new THREE.Mesh(new THREE.BoxGeometry(22, 4.8, 14), darkMetalMat);
+  prBody.position.y = 2.4; prBody.castShadow = !isSoftwareGl; prBody.receiveShadow = true; pressRoom.add(prBody);
+  const prGlass = new THREE.Mesh(new THREE.BoxGeometry(18.5, 2.8, 0.2), boothWinMat);
+  prGlass.position.set(0, 2.2, 7.02); pressRoom.add(prGlass);
+  const prRoof = new THREE.Mesh(new THREE.BoxGeometry(23.4, 0.4, 15.6), darkMetalMat);
+  prRoof.position.y = 5.0; prRoof.castShadow = !isSoftwareGl; pressRoom.add(prRoof);
+  const prTrim = new THREE.Mesh(new THREE.BoxGeometry(23.6, 0.14, 15.8), goldMat);
+  prTrim.position.y = 5.26; pressRoom.add(prTrim);
+
+  const prSignTex = createPressRoomSignTexture(maxAniso);
+  const prSignMat = new THREE.MeshStandardMaterial({
+    map: prSignTex, emissive: new THREE.Color("#f0d47a"), emissiveMap: prSignTex, emissiveIntensity: 0.36, roughness: 0.32,
+  });
+  const prSignF = new THREE.Mesh(new THREE.PlaneGeometry(17.2, 2.4), prSignMat);
+  prSignF.position.set(0, 6.5, 7.3); pressRoom.add(prSignF);
+  const prSignB = new THREE.Mesh(new THREE.PlaneGeometry(17.2, 2.4), prSignMat);
+  prSignB.position.set(0, 6.5, 7.08); prSignB.rotation.y = Math.PI; pressRoom.add(prSignB);
+  group.add(pressRoom);
+  wallObstacles.push({ minX: 134.6, maxX: 157.4, minZ: 82.6, maxZ: 97.4 });
+  collision?.addBox(134.8, 82.8, 157.2, 97.2, "p18_press_room");
+
+  // Marked OB Broadcast Van bay + parked OB Live TV Van at (176, 0, 98)
+  const obBayFrame = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.04, 15.2), new THREE.MeshStandardMaterial({ color: "#2d3337", roughness: 0.88 }));
+  obBayFrame.position.set(176, 0.042, 98); obBayFrame.receiveShadow = true; group.add(obBayFrame);
+  for (const sx of [-5.1, 5.1]) {
+    const bLine = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 15.2), centerDashMat);
+    bLine.rotation.x = -Math.PI / 2; bLine.position.set(176 + sx, 0.068, 98); group.add(bLine);
+  }
+  const obVan = createObBroadcastVan({
+    obDecalTex: createObVanSignTexture(maxAniso),
+    darkMetalMat, goldMat, headlightMat: vehicleHeadlightMat, taillightMat: vehicleTaillightMat, isSoftwareGl,
+  });
+  obVan.root.position.set(176, 0.06, 98);
+  obVan.root.rotation.y = 0; // Facing South toward Main Concourse
+  group.add(obVan.root);
+  collision?.addBoxCentered(176, 98, 2.8, 7.6, "p18_ob_van");
+
+  // ---------------------------------------------------------------------------
+  // 6. Main Campus Gate Security Booths & Guards (aligned with Gate Arch at z = 232)
+  // ---------------------------------------------------------------------------
   for (const side of [-1, 1]) {
     const mb = new THREE.Group();
-    mb.position.set(side * 11.8, 0, 134.0);
+    mb.position.set(side * 12.6, 0, 232.0);
     const mBody = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.45, 2.5), darkMetalMat);
     mBody.position.y = 1.225; mBody.castShadow = !isSoftwareGl; mb.add(mBody);
     const mGlass = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.96, 2.15), boothWinMat);
@@ -850,22 +1130,22 @@ export function buildLivingCampus(
     const mTrim = new THREE.Mesh(new THREE.BoxGeometry(2.92, 0.08, 3.12), goldMat);
     mTrim.position.y = 2.68; mb.add(mTrim);
     group.add(mb);
-    collision?.addBoxCentered(side * 11.8, 134.0, 2.6, 2.8, "main_gate_booth");
+    collision?.addBoxCentered(side * 12.6, 232.0, 2.6, 2.8, "main_gate_booth");
 
     const mg = createNpcMesh({
       shirtColor: "#141719", pantsColor: "#111315",
       skinColor: side < 0 ? "#9c6a48" : "#b5825d", role: "guard",
     });
-    mg.root.position.set(side * 7.2, 0.04, 131.8);
+    mg.root.position.set(side * 8.4, 0.04, 229.6);
     mg.root.rotation.y = side < 0 ? 0.35 : -0.35;
     group.add(mg.root);
     collision?.addDynamicCircle(() => mg.root.position, 0.42, "main_gate_guard");
   }
 
   // ---------------------------------------------------------------------------
-  // 3. 6 Civilian Sedans & SUVs — Endless Highway Despawn / Respawn Traffic Loop
+  // 7. 6 Civilian Sedans & SUVs — Endless South Highway Left-Lane Kerala Traffic
   // ---------------------------------------------------------------------------
-  const HIGHWAY_DESPAWN_Z = 385;
+  const HIGHWAY_DESPAWN_Z = 510;
   const COLOR_POOL = ["#d9dde0", "#1f3c63", "#70242a", "#eef0ec", "#274a38", "#59626a", "#8a6d3b", "#3c2a42"];
 
   const pickEmptyBay = (car) => {
@@ -875,26 +1155,31 @@ export function buildLivingCampus(
     return chosen;
   };
 
+  // Exact India/Kerala LEFT-lane routing: South Main Ave -> Main Concourse -> P06 North Gate -> Central Aisle -> Bay
   const buildEntrySteps = (bay) => [
-    { x: -2.4, z: 90.4, yaw: Math.PI, reverse: false, waitBarrier: false },
-    { x: -10.0, z: 90.4, yaw: -Math.PI / 2, reverse: false, waitBarrier: true },
-    { x: bay.x, z: 90.4, yaw: -Math.PI / 2, reverse: false, waitBarrier: false },
+    { x: -3.8, z: 143.8, yaw: Math.PI, reverse: false, waitBarrier: false },
+    { x: -119.0, z: 143.8, yaw: -Math.PI / 2, reverse: false, waitBarrier: false },
+    { x: -119.0, z: 160.2, yaw: 0, reverse: false, waitBarrier: true },
+    { x: -119.0, z: 192.4, yaw: 0, reverse: false, waitBarrier: false },
+    { x: bay.x, z: 192.4, yaw: bay.x < -119.0 ? -Math.PI / 2 : Math.PI / 2, reverse: false, waitBarrier: false },
     { x: bay.x, z: bay.z, yaw: bay.heading, reverse: false, waitBarrier: false },
   ];
 
   const buildExitSteps = (bay) => [
-    { x: bay.x, z: 85.6, yaw: bay.heading, reverse: true, waitBarrier: false },
-    { x: -10.0, z: 85.6, yaw: Math.PI / 2, reverse: false, waitBarrier: true },
-    { x: 2.4, z: 85.6, yaw: Math.PI / 2, reverse: false, waitBarrier: false },
-    { x: 2.4, z: HIGHWAY_DESPAWN_Z, yaw: 0, reverse: false, waitBarrier: false },
+    { x: bay.x, z: 187.6, yaw: bay.heading, reverse: true, waitBarrier: false },
+    { x: -125.0, z: 187.6, yaw: bay.x < -125.0 ? Math.PI / 2 : -Math.PI / 2, reverse: false, waitBarrier: false },
+    { x: -125.0, z: 160.2, yaw: Math.PI, reverse: false, waitBarrier: true },
+    { x: -125.0, z: 136.2, yaw: Math.PI, reverse: false, waitBarrier: false },
+    { x: 3.8, z: 136.2, yaw: Math.PI / 2, reverse: false, waitBarrier: false },
+    { x: 3.8, z: HIGHWAY_DESPAWN_Z, yaw: 0, reverse: false, waitBarrier: false },
   ];
 
   const fleetDefs = [
-    { color: "#c4ccd4", style: "sedan", initMode: "APPROACH", z: 152, bayIdx: 0 },
+    { color: "#c4ccd4", style: "sedan", initMode: "APPROACH", z: 265, bayIdx: 0 },
     { color: "#1f3c63", style: "sedan", initMode: "PARKED", bayIdx: 1 },
     { color: "#70242a", style: "suv", initMode: "PARKED", bayIdx: 10 },
-    { color: "#e8eae6", style: "sedan", initMode: "EXIT_HIGHWAY", z: 148, bayIdx: null },
-    { color: "#274a38", style: "suv", initMode: "APPROACH", z: 245, bayIdx: 4 },
+    { color: "#e8eae6", style: "sedan", initMode: "EXIT_HIGHWAY", z: 220, bayIdx: null },
+    { color: "#274a38", style: "suv", initMode: "APPROACH", z: 365, bayIdx: 4 },
     { color: "#59626a", style: "sedan", initMode: "PARKED", bayIdx: 3 },
   ];
 
@@ -916,7 +1201,7 @@ export function buildLivingCampus(
       parkTimer: 18 + idx * 7 + Math.random() * 14,
       respawnTimer: 0,
       speed: 0,
-      maxSpeed: def.style === "suv" ? 6.4 : 7.0,
+      maxSpeed: def.style === "suv" ? 7.2 : 7.8,
       entrySteps: [],
       exitSteps: [],
     };
@@ -930,10 +1215,10 @@ export function buildLivingCampus(
       car.root.position.set(car.bay.x, 0.04, car.bay.z);
       car.root.rotation.y = car.bay.heading;
     } else if (def.initMode === "APPROACH") {
-      car.root.position.set(-2.4, 0.04, def.z);
+      car.root.position.set(-3.8, 0.04, def.z);
       car.root.rotation.y = Math.PI;
     } else {
-      car.root.position.set(2.4, 0.04, def.z);
+      car.root.position.set(3.8, 0.04, def.z);
       car.root.rotation.y = 0;
     }
     group.add(car.root);
@@ -941,34 +1226,30 @@ export function buildLivingCampus(
   });
 
   // ---------------------------------------------------------------------------
-  // 4. KTFC Security Wing Patrol SUVs (strict India/Kerala LEFT-lane campus loop)
+  // 8. 2 KTFC Security Wing Patrol SUVs (strict LEFT-lane v2 wide avenue loop)
   // ---------------------------------------------------------------------------
   const securityDecalTex = createSecurityDecalTexture();
   const INTERSECTIONS = [
-    { x: 0, z: 47 },
-    { x: -93, z: 47 },
-    { x: 93, z: 47 },
+    { x: 0, z: 140 }, { x: -66, z: 140 }, { x: 66, z: 140 }, { x: 202.5, z: 140 },
+    { x: -108, z: 52.5 }, { x: -66, z: 52.5 }, { x: 104, z: 52.5 }, { x: 202.5, z: 52.5 },
+    { x: -108, z: -106 }, { x: 104, z: -106 },
   ];
 
   const patrolStops = [
-    { pos: new THREE.Vector3(-2.4, 0.04, 126), label: "MAIN GATE IN", pause: 4 },
-    { pos: new THREE.Vector3(-2.4, 0.04, 90.4), label: "PARKING GATE", pause: 5 },
-    { pos: new THREE.Vector3(-2.4, 0.04, 49.4), label: "CENTER JUNCTION", pause: 0 },
-    { pos: new THREE.Vector3(-34, 0.04, 49.4), label: "STADIUM ENTRANCE", pause: 5 },
-    { pos: new THREE.Vector3(-95.4, 0.04, 49.4), label: "WEST JUNCTION", pause: 0 },
-    { pos: new THREE.Vector3(-95.4, 0.04, -46), label: "RETAIL CHECK", pause: 4 },
-    { pos: new THREE.Vector3(-93.0, 0.04, -52), label: "WEST TURN", pause: 0 },
-    { pos: new THREE.Vector3(-90.6, 0.04, -46), label: "WEST RETURN", pause: 0 },
-    { pos: new THREE.Vector3(-90.6, 0.04, 44.6), label: "WEST EXIT", pause: 0 },
-    { pos: new THREE.Vector3(2.4, 0.04, 44.6), label: "PRESS ROOM", pause: 5 },
-    { pos: new THREE.Vector3(90.6, 0.04, 44.6), label: "EAST JUNCTION", pause: 0 },
-    { pos: new THREE.Vector3(90.6, 0.04, -46), label: "CLUB HQ CHECK", pause: 4 },
-    { pos: new THREE.Vector3(93.0, 0.04, -52), label: "EAST TURN", pause: 0 },
-    { pos: new THREE.Vector3(95.4, 0.04, -46), label: "EAST RETURN", pause: 0 },
-    { pos: new THREE.Vector3(95.4, 0.04, 49.4), label: "EAST EXIT", pause: 0 },
-    { pos: new THREE.Vector3(2.4, 0.04, 49.4), label: "SOUTH TURN", pause: 0 },
-    { pos: new THREE.Vector3(2.4, 0.04, 126), label: "MAIN GATE OUT", pause: 4 },
-    { pos: new THREE.Vector3(0.0, 0.04, 138), label: "SOUTH LOOP", pause: 0 },
+    { pos: new THREE.Vector3(-3.8, 0.04, 222), label: "MAIN GATE IN", pause: 3 },
+    { pos: new THREE.Vector3(-3.8, 0.04, 143.8), label: "CONCOURSE TURN WEST", pause: 0 },
+    { pos: new THREE.Vector3(-68.5, 0.04, 143.8), label: "P02 PLAZA WEST", pause: 0 },
+    { pos: new THREE.Vector3(-68.5, 0.04, 55.3), label: "RING ROAD SW", pause: 0 },
+    { pos: new THREE.Vector3(-111.8, 0.04, 55.3), label: "WEST SPINE ENTRY", pause: 0 },
+    { pos: new THREE.Vector3(-111.8, 0.04, -109.2), label: "NORTH BLVD NW", pause: 0 },
+    { pos: new THREE.Vector3(106.8, 0.04, -109.2), label: "STADIUM NORTH CHECK", pause: 4 },
+    { pos: new THREE.Vector3(106.8, 0.04, 49.7), label: "EAST SPINE SOUTH", pause: 0 },
+    { pos: new THREE.Vector3(205.3, 0.04, 49.7), label: "MEDIA YARD APPROACH", pause: 0 },
+    { pos: new THREE.Vector3(205.3, 0.04, 143.8), label: "P18 MEDIA CHECK", pause: 5 },
+    { pos: new THREE.Vector3(3.8, 0.04, 143.8), label: "CONCOURSE TO GATE", pause: 0 },
+    { pos: new THREE.Vector3(3.8, 0.04, 174), label: "P07/P08 HQ CHECK", pause: 4 },
+    { pos: new THREE.Vector3(3.8, 0.04, 222), label: "MAIN GATE OUT", pause: 3 },
+    { pos: new THREE.Vector3(0.0, 0.04, 232), label: "GATE LOOP", pause: 0 },
   ];
 
   const patrolSuvs = [0, 1].map((idx) => {
@@ -1001,7 +1282,7 @@ export function buildLivingCampus(
     };
   });
 
-  // Wet-road tire spray particle pool
+  // Wet-road tire spray pool
   const sprayCount = 48;
   const sprayGeo = new THREE.SphereGeometry(0.09, 5, 4);
   const sprayMat = new THREE.MeshStandardMaterial({
@@ -1041,21 +1322,21 @@ export function buildLivingCampus(
   };
 
   // ---------------------------------------------------------------------------
-  // 5. 12 Uniformly Scaled 1.75m Fan NPCs Distributed Campus-Wide (Solid Collision!)
+  // 9. 12 Uniformly Scaled 1.75m Fan NPCs Distributed Around v2 Active Zones
   // ---------------------------------------------------------------------------
   const fanZones = [
-    { minX: 13, maxX: 25, minZ: 72, maxZ: 120 },   // Fan Plaza West
-    { minX: 43, maxX: 54, minZ: 72, maxZ: 120 },   // Fan Plaza East
-    { minX: 16, maxX: 50, minZ: 91, maxZ: 105 },   // Fan Plaza Center
-    { minX: -22, maxX: -8, minZ: 134, maxZ: 141 }, // Main Gate West
-    { minX: 8, maxX: 26, minZ: 134, maxZ: 141 },   // Main Gate East
-    { minX: -62, maxX: -14, minZ: 52.5, maxZ: 53.6 }, // EW Sidewalk West
-    { minX: 14, maxX: 68, minZ: 52.5, maxZ: 53.6 },   // EW Sidewalk East
-    { minX: -112, maxX: -76, minZ: 55, maxZ: 64 },    // Training Edge East
-    { minX: -158, maxX: -120, minZ: 55, maxZ: 62 },   // Training Edge West
-    { minX: 52, maxX: 66, minZ: 28, maxZ: 34 },       // Press Room Exterior
-    { minX: -48, maxX: -12, minZ: 36.8, maxZ: 39.6 }, // Stadium View West
-    { minX: 29, maxX: 56, minZ: 36.8, maxZ: 39.6 },   // Stadium View East
+    { minX: -18, maxX: -6, minZ: 88, maxZ: 108 },    // P02 Fan Plaza West
+    { minX: 6, maxX: 20, minZ: 88, maxZ: 108 },      // P02 Fan Plaza East
+    { minX: -12, maxX: 12, minZ: 96, maxZ: 118 },    // P02 Fan Plaza Center
+    { minX: -48, maxX: -20, minZ: 74, maxZ: 98 },    // P02 Photo Wall side
+    { minX: 24, maxX: 52, minZ: 72, maxZ: 102 },     // P02 Stats Board side
+    { minX: -22, maxX: -12, minZ: 168, maxZ: 196 },  // P07 Security HQ walkway
+    { minX: 16, maxX: 26, minZ: 168, maxZ: 196 },    // P08 Emergency Bay walkway
+    { minX: -22, maxX: -10, minZ: 130.6, maxZ: 131.8 }, // Concourse sidewalk W
+    { minX: 10, maxX: 28, minZ: 130.6, maxZ: 131.8 },   // Concourse sidewalk E
+    { minX: 138, maxX: 164, minZ: 104, maxZ: 118 },  // P18 Media Press Room Yard
+    { minX: -28, maxX: -10, minZ: 43, maxZ: 45 },    // P01 Stadium View West
+    { minX: 26, maxX: 48, minZ: 43, maxZ: 45 },      // P01 Stadium View East
   ];
 
   const fanPalette = [
@@ -1077,8 +1358,7 @@ export function buildLivingCampus(
     const npc = createNpcMesh({
       shirtColor: shirt, vestColor: vest, skinColor: skins[idx % skins.length], role: "fan",
     });
-    const start = pickPointInZone(zone);
-    npc.root.position.copy(start);
+    npc.root.position.copy(pickPointInZone(zone));
     group.add(npc.root);
     collision?.addDynamicCircle(() => npc.root.position, 0.42, "fan_npc");
     return {
@@ -1089,10 +1369,10 @@ export function buildLivingCampus(
       phase: Math.random() * Math.PI * 2,
       waitTimer: Math.random() * 2.5,
       arguing: false,
+      escorted: false,
     };
   });
 
-  // Harmless verbal argument amber "!" sprite
   const alertTex = createAlertBadgeTexture();
   const alertSprite = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: alertTex, transparent: true, depthWrite: false }),
@@ -1106,82 +1386,46 @@ export function buildLivingCampus(
     escorting: false,
     timerUntilNext: 120 + Math.random() * 60, // Every ~2-3 minutes
     pair: [0, 2],
-    scenePos: new THREE.Vector3(20, 0.04, 96),
+    scenePos: new THREE.Vector3(-4, 0.04, 106),
     assignedSuv: null,
   };
 
-  // Automatic Fan Base Party scheduler (every 2-3 in-game days on clear/dry evenings 18:30-22:30)
   const partyState = {
     active: false,
     lastPartyDay: -10,
     cooldownDays: 2,
     lastLedRedraw: -1,
   };
-  const SECURITY_OFFICE_WAYPOINT = new THREE.Vector3(2.4, 0.04, 136.5);
-  const SECURITY_OFFICE_DROP = new THREE.Vector3(-14.8, 0.04, 134.8);
+  const SECURITY_OFFICE_WAYPOINT = new THREE.Vector3(3.8, 0.04, 174.0);
+  const SECURITY_OFFICE_DROP = new THREE.Vector3(-20.5, 0.04, 173.5);
 
   // ---------------------------------------------------------------------------
-  // 6. Multi-Person Media Crews (8 Press/Interviewee NPCs — 1.75m, solid collision!)
+  // 10. 3 Multi-Person Media Crews (8 Press/Interviewee NPCs — 1.75m, solid)
   // ---------------------------------------------------------------------------
   const mediaPeople = [];
   const spawnCrewMember = ({ pos, facePos, shirt, vest, skin, role }) => {
     const m = createNpcMesh({ shirtColor: shirt, vestColor: vest, skinColor: skin, role });
     m.root.position.set(pos[0], 0.04, pos[2]);
-    if (facePos) {
-      m.root.rotation.y = Math.atan2(facePos[0] - pos[0], facePos[2] - pos[2]);
-    }
+    if (facePos) m.root.rotation.y = Math.atan2(facePos[0] - pos[0], facePos[2] - pos[2]);
     group.add(m.root);
     collision?.addDynamicCircle(() => m.root.position, 0.42, `media_${role}`);
     mediaPeople.push({ ...m, baseYaw: m.root.rotation.y, curYaw: m.root.rotation.y, phase: Math.random() * Math.PI * 2 });
   };
 
-  // Crew 1 — Main Stadium Plot Signboard (2-person on clear open ground away from red-white barricade!)
-  spawnCrewMember({
-    pos: [22.2, 0.04, 38.6],
-    facePos: [24.8, 0.04, 38.8],
-    shirt: "#141719", vest: "#d49b24", skin: skins[0], role: "reporter",
-  });
-  spawnCrewMember({
-    pos: [24.8, 0.04, 38.8],
-    facePos: [22.2, 0.04, 38.6],
-    shirt: "#1a2024", vest: "#d49b24", skin: skins[1], role: "cameraman",
-  });
+  // Crew 1 — P01 Main Stadium South Gate Signboard (2-person)
+  spawnCrewMember({ pos: [24.2, 0.04, 43.2], facePos: [26.8, 0.04, 43.4], shirt: "#141719", vest: "#d49b24", skin: skins[0], role: "reporter" });
+  spawnCrewMember({ pos: [26.8, 0.04, 43.4], facePos: [24.2, 0.04, 43.2], shirt: "#1a2024", vest: "#d49b24", skin: skins[1], role: "cameraman" });
 
-  // Crew 2 — Press Conference Room Entrance (3-person: Reporter + Cameraman + Interviewee gesturing)
-  spawnCrewMember({
-    pos: [49.4, 0.04, 19.6],
-    facePos: [49.4, 0.04, 21.8],
-    shirt: "#141719", vest: "#d49b24", skin: skins[2], role: "reporter",
-  });
-  spawnCrewMember({
-    pos: [49.4, 0.04, 21.8],
-    facePos: [49.4, 0.04, 19.6],
-    shirt: "#2f5682", vest: null, skin: skins[3], role: "interviewee",
-  });
-  spawnCrewMember({
-    pos: [46.8, 0.04, 20.7],
-    facePos: [49.4, 0.04, 20.7],
-    shirt: "#1a2024", vest: "#d49b24", skin: skins[4], role: "cameraman",
-  });
+  // Crew 2 — P18 Media Press Room Entrance (3-person)
+  spawnCrewMember({ pos: [158.4, 0.04, 102.2], facePos: [161.2, 0.04, 103.5], shirt: "#141719", vest: "#d49b24", skin: skins[2], role: "reporter" });
+  spawnCrewMember({ pos: [161.2, 0.04, 103.5], facePos: [158.4, 0.04, 102.2], shirt: "#2f5682", vest: null, skin: skins[3], role: "interviewee" });
+  spawnCrewMember({ pos: [159.4, 0.04, 105.8], facePos: [159.8, 0.04, 102.8], shirt: "#1a2024", vest: "#d49b24", skin: skins[4], role: "cameraman" });
 
-  // Crew 3 — Fan Plaza / Main Gate (3-person: Reporter + Cameraman + Fan Visitor interviewee)
-  spawnCrewMember({
-    pos: [14.8, 0.04, 125.4],
-    facePos: [17.0, 0.04, 125.0],
-    shirt: "#141719", vest: "#d49b24", skin: skins[3], role: "reporter",
-  });
-  spawnCrewMember({
-    pos: [17.0, 0.04, 125.0],
-    facePos: [14.8, 0.04, 125.4],
-    shirt: "#c25a34", vest: null, skin: skins[0], role: "interviewee",
-  });
-  spawnCrewMember({
-    pos: [15.8, 0.04, 128.0],
-    facePos: [15.9, 0.04, 125.2],
-    shirt: "#1a2024", vest: "#d49b24", skin: skins[2], role: "cameraman",
-  });
+  // Crew 3 — P02 Fan Plaza (3-person)
+  spawnCrewMember({ pos: [-17.8, 0.04, 106.2], facePos: [-15.2, 0.04, 106.6], shirt: "#141719", vest: "#d49b24", skin: skins[3], role: "reporter" });
+  spawnCrewMember({ pos: [-15.2, 0.04, 106.6], facePos: [-17.8, 0.04, 106.2], shirt: "#c25a34", vest: null, skin: skins[0], role: "interviewee" });
+  spawnCrewMember({ pos: [-16.6, 0.04, 109.2], facePos: [-16.5, 0.04, 106.4], shirt: "#1a2024", vest: "#d49b24", skin: skins[2], role: "cameraman" });
 
-  // Register dynamic colliders for all visible vehicles (skip hidden despawned cars!)
   const allVehicles = () => [...civCars, ...patrolSuvs];
   if (collision) {
     for (const c of civCars) {
@@ -1192,7 +1436,7 @@ export function buildLivingCampus(
     }
   }
 
-  // Narrow forward bumper cone ONLY: forwardDist ∈ [0.5m, 4.5m] from front bumper AND |lateralDist| < 1.35m
+  // Narrow forward bumper braking cone: fwd ∈ [0.5m, 4.5m] AND |lat| < 1.35m
   const isPedestrianBlockingBumper = (vehPos, moveYaw, targetPos, halfLen = 2.3) => {
     if (!targetPos) return false;
     const dx = targetPos.x - vehPos.x;
@@ -1220,7 +1464,7 @@ export function buildLivingCampus(
 
   const nearIntersection = (pos) => {
     for (const ix of INTERSECTIONS) {
-      if (Math.hypot(pos.x - ix.x, pos.z - ix.z) < 10.5) return true;
+      if (Math.hypot(pos.x - ix.x, pos.z - ix.z) < 11.0) return true;
     }
     return false;
   };
@@ -1243,9 +1487,14 @@ export function buildLivingCampus(
     boothWinMat.emissiveIntensity = THREE.MathUtils.lerp(boothWinMat.emissiveIntensity, lampsOn ? 2.5 : 0.1, lk);
     stageLightMat.emissiveIntensity = THREE.MathUtils.lerp(stageLightMat.emissiveIntensity, lampsOn || partyState.active ? 3.2 : 0.16, lk);
 
-    // -------------------------------------------------------------------------
-    // Automatic Fan Base Party (every 2-3 in-game days, dry evening 18:30–22:30)
-    // -------------------------------------------------------------------------
+    // Subtle P08 emergency bay beacons & P18 OB dish mast blink
+    const emPulse = Math.sin(elapsed * 4.5) > 0;
+    fireTruck.beaconMat.emissiveIntensity = lampsOn ? (emPulse ? 3.2 : 0.35) : (emPulse ? 1.1 : 0.2);
+    ambulance.beaconMat.emissiveIntensity = lampsOn ? (!emPulse ? 3.2 : 0.35) : (!emPulse ? 1.1 : 0.2);
+    obVan.mastLedMat.emissiveIntensity = Math.sin(elapsed * 3.6) > 0 ? 3.6 : 0.2;
+    obVan.dishPivot.rotation.y = Math.sin(elapsed * 0.18) * 0.18;
+
+    // Automatic Fan Base Party (every 2–3 in-game days, dry evening 18:30–22:30)
     const isDryEvening = sim.hour >= 18.5 && sim.hour <= 22.5 && !sim.weather.isRain && sim.weather.id !== "monsoon";
     if (!partyState.active && isDryEvening && sim.day - partyState.lastPartyDay >= partyState.cooldownDays) {
       partyState.active = true;
@@ -1286,34 +1535,31 @@ export function buildLivingCampus(
     }
 
     gateGuard.armR.rotation.z = Math.sin(elapsed * 1.1) * 0.05;
-    gateGuard.root.rotation.y = Math.PI * 0.42 + Math.sin(elapsed * 0.45) * 0.1;
+    gateGuard.root.rotation.y = Math.PI * 0.82 + Math.sin(elapsed * 0.45) * 0.1;
 
-    // Boom barrier checks if any active moving vehicle is near (-10, 88)
+    // Boom barrier checks if any active moving vehicle is near P06 North Gate (-122, 159.5)
     let vehicleNearGate = false;
     for (const v of allVehicles()) {
-      if (v.root.visible && v.mode !== "PARKED" && v.mode !== "RESPAWN_WAIT" && v.root.position.distanceTo(gateCenter) < 14.0) {
+      if (v.root.visible && v.mode !== "PARKED" && v.mode !== "RESPAWN_WAIT" && v.root.position.distanceTo(gateCenter) < 15.0) {
         vehicleNearGate = true;
         break;
       }
     }
-    const targetBarrier = vehicleNearGate ? -1.36 : 0;
+    const targetBarrier = vehicleNearGate ? 1.36 : 0;
     barrierAngle = THREE.MathUtils.lerp(barrierAngle, targetBarrier, 1 - Math.exp(-4.4 * dt));
-    barrierPivot.rotation.x = barrierAngle;
-    const barrierOpen = barrierAngle < -0.95;
+    barrierPivot.rotation.z = barrierAngle;
+    const barrierOpen = barrierAngle > 0.95;
 
-    // -------------------------------------------------------------------------
-    // Update 6 Civilian Sedans & SUVs (endless highway despawn/respawn + exact 90° parking)
-    // -------------------------------------------------------------------------
+    // Update 6 Civilian Sedans & SUVs
     for (const car of civCars) {
       if (car.mode === "RESPAWN_WAIT") {
         car.respawnTimer -= dt;
         if (car.respawnTimer <= 0) {
-          // Respawn far down the endless inbound LEFT lane (x = -2.4) in the atmospheric fog!
           car.bay = pickEmptyBay(car);
           car.entrySteps = buildEntrySteps(car.bay);
           car.exitSteps = buildExitSteps(car.bay);
           car.bodyMat.color.set(COLOR_POOL[Math.floor(Math.random() * COLOR_POOL.length)]);
-          car.root.position.set(-2.4, 0.04, 375 + Math.random() * 45);
+          car.root.position.set(-3.8, 0.04, 495 + Math.random() * 45);
           car.root.rotation.y = Math.PI;
           car.root.visible = true;
           car.wpIdx = 0;
@@ -1338,7 +1584,7 @@ export function buildLivingCampus(
       let stepDef = null;
       if (car.mode === "APPROACH") stepDef = car.entrySteps[car.wpIdx];
       else if (car.mode === "EXIT_BAY") stepDef = car.exitSteps[car.wpIdx];
-      else stepDef = { x: 2.4, z: HIGHWAY_DESPAWN_Z, yaw: 0, reverse: false, waitBarrier: false };
+      else stepDef = { x: 3.8, z: HIGHWAY_DESPAWN_Z, yaw: 0, reverse: false, waitBarrier: false };
 
       const dx = stepDef.x - car.root.position.x;
       const dz = stepDef.z - car.root.position.z;
@@ -1346,7 +1592,7 @@ export function buildLivingCampus(
       const moveYaw = dist > 0.05 ? Math.atan2(dx, dz) : stepDef.yaw;
 
       let shouldStop = false;
-      if (stepDef.waitBarrier && !barrierOpen && car.root.position.distanceTo(gateCenter) < 11.5) {
+      if (stepDef.waitBarrier && !barrierOpen && car.root.position.distanceTo(gateCenter) < 12.0) {
         shouldStop = true;
       }
       if (isOtherVehicleAhead(car, moveYaw, 9.5)) shouldStop = true;
@@ -1366,17 +1612,14 @@ export function buildLivingCampus(
         continue;
       }
 
-      // Cruise smoothly faster on the open outer highway (z > 150)
-      const onOpenHighway = car.root.position.z > 155;
-      const baseMax = onOpenHighway ? 12.5 : car.maxSpeed;
-      const maxSpd = stepDef.reverse ? 2.6 : nearIntersection(car.root.position) ? 3.6 : baseMax;
+      const onOpenHighway = car.root.position.z > 245;
+      const baseMax = onOpenHighway ? 14.0 : car.maxSpeed;
+      const maxSpd = stepDef.reverse ? 2.6 : nearIntersection(car.root.position) ? 3.8 : baseMax;
       const goalSpd = shouldStop ? 0 : Math.min(maxSpd, Math.max(1.2, dist * 1.4));
       car.speed = THREE.MathUtils.lerp(car.speed, goalSpd, 1 - Math.exp(-5.4 * dt));
 
       if (dist > 0.18 && car.speed > 0.04) {
-        if (!stepDef.reverse) {
-          car.root.rotation.y = dampAngle(car.root.rotation.y, desiredBodyYaw, 8.5, dt);
-        }
+        if (!stepDef.reverse) car.root.rotation.y = dampAngle(car.root.rotation.y, desiredBodyYaw, 8.5, dt);
         const step = Math.min(dist, car.speed * dt);
         const dirSign = stepDef.reverse ? -1 : 1;
         car.root.position.x += Math.sin(moveYaw) * step;
@@ -1392,13 +1635,9 @@ export function buildLivingCampus(
             car.root.rotation.y = car.bay.heading;
           }
         } else if (car.mode === "EXIT_BAY") {
-          if (car.wpIdx === 0 && car.bay) {
-            // Bay is now empty and free for incoming highway traffic once reversed into aisle!
-            car.bay.occupiedBy = null;
-          }
+          if (car.wpIdx === 0 && car.bay) car.bay.occupiedBy = null;
           car.wpIdx++;
           if (car.wpIdx >= car.exitSteps.length) {
-            // Clean despawn far down the highway into atmospheric fog
             car.root.visible = false;
             car.speed = 0;
             car.mode = "RESPAWN_WAIT";
@@ -1413,16 +1652,14 @@ export function buildLivingCampus(
       }
     }
 
-    // -------------------------------------------------------------------------
-    // Periodic Harmless Fan Argument Scheduler (Fan Plaza fans 0 & 2)
-    // -------------------------------------------------------------------------
+    // Periodic Harmless Fan Argument Scheduler in P02 Fan Plaza
     if (!argState.active) {
       argState.timerUntilNext -= dt;
       if (argState.timerUntilNext <= 0) {
         argState.active = true;
         fans[0].arguing = true;
         fans[2].arguing = true;
-        argState.scenePos.set(19 + Math.random() * 4, 0.04, 94 + Math.random() * 7);
+        argState.scenePos.set(-6 + Math.random() * 12, 0.04, 102 + Math.random() * 8);
         fans[0].target.set(argState.scenePos.x - 0.95, 0.04, argState.scenePos.z);
         fans[2].target.set(argState.scenePos.x + 0.95, 0.04, argState.scenePos.z);
 
@@ -1434,14 +1671,12 @@ export function buildLivingCampus(
         }
         best.responding = true;
         best.respondPhase = "TO_SCENE";
-        best.respondTarget.set(2.4, 0.04, argState.scenePos.z);
+        best.respondTarget.set(argState.scenePos.x, 0.04, 136.2);
         argState.assignedSuv = best;
       }
     }
 
-    // -------------------------------------------------------------------------
-    // Update 2 KTFC Security Wing Patrol SUVs (alternating RED & BLUE emergency beacons!)
-    // -------------------------------------------------------------------------
+    // Update 2 KTFC Security Wing Patrol SUVs
     for (const suv of patrolSuvs) {
       suv.flashPhase += dt * (suv.responding ? 15.0 : 6.2);
       const flashRed = Math.sin(suv.flashPhase) > 0;
@@ -1451,12 +1686,8 @@ export function buildLivingCampus(
         suv.redMatL.emissiveIntensity = flashRed ? hiEm : loEm;
         suv.blueMatR.emissiveIntensity = flashRed ? loEm : hiEm;
       }
-      if (suv.redGlowMat) {
-        suv.redGlowMat.opacity = flashRed ? (lowVis ? 0.56 : 0.14) : 0.02;
-      }
-      if (suv.blueGlowMat) {
-        suv.blueGlowMat.opacity = !flashRed ? (lowVis ? 0.56 : 0.14) : 0.02;
-      }
+      if (suv.redGlowMat) suv.redGlowMat.opacity = flashRed ? (lowVis ? 0.56 : 0.14) : 0.02;
+      if (suv.blueGlowMat) suv.blueGlowMat.opacity = !flashRed ? (lowVis ? 0.56 : 0.14) : 0.02;
       if (suv.beaconLight) {
         suv.beaconLight.color.set(flashRed ? "#ff2424" : "#1f75ff");
         suv.beaconLight.intensity = lowVis ? 7.8 : 1.05;
@@ -1470,7 +1701,6 @@ export function buildLivingCampus(
           suv.speed = THREE.MathUtils.lerp(suv.speed, 0, 1 - Math.exp(-6 * dt));
           suv.respondTimer -= dt;
           if (suv.respondTimer <= 0) {
-            // Transition smoothly to calmly escorting the troublemaker via Main Gate apron to Security Office
             suv.respondPhase = "ESCORT_GATE";
             suv.respondTarget.copy(SECURITY_OFFICE_WAYPOINT);
             argState.escorting = true;
@@ -1533,12 +1763,12 @@ export function buildLivingCampus(
 
       const topSpd =
         suv.respondPhase === "ESCORT_GATE" || suv.respondPhase === "ESCORT"
-          ? 3.2
+          ? 3.4
           : suv.responding
-            ? 8.8
+            ? 9.4
             : nearIntersection(suv.root.position)
-              ? 3.8
-              : 6.8;
+              ? 4.0
+              : 7.4;
       const goalSpd = braking ? 0 : Math.min(topSpd, Math.max(1.6, dist * 1.35));
       suv.speed = THREE.MathUtils.lerp(suv.speed, goalSpd, 1 - Math.exp(-4.8 * dt));
 
@@ -1591,9 +1821,7 @@ export function buildLivingCampus(
     }
     if (anySpray) sprayInst.instanceMatrix.needsUpdate = true;
 
-    // -------------------------------------------------------------------------
-    // Update 12 Campus-Wide Fan NPCs (solid actor-to-actor & player collision!)
-    // -------------------------------------------------------------------------
+    // Update 12 Campus-Wide Fan NPCs
     for (let i = 0; i < fans.length; i++) {
       const f = fans[i];
       if (f.arguing) {
@@ -1631,7 +1859,6 @@ export function buildLivingCampus(
         continue;
       }
 
-      // Escorted troublemaker walks calmly toward KTFC Security Office & Complaints desk
       if (f.escorted) {
         const dx = SECURITY_OFFICE_DROP.x - f.root.position.x;
         const dz = SECURITY_OFFICE_DROP.z - f.root.position.z;
@@ -1652,10 +1879,9 @@ export function buildLivingCampus(
         continue;
       }
 
-      // During active Fan Base Party, Fan Plaza fans (0, 1, 2) gather & cheer in front of stage
       if (partyState.active && i <= 2) {
-        const cheerX = 30.5 + i * 3.5;
-        const cheerZ = 88.5 + (i % 2) * 2.2;
+        const cheerX = -3.8 + i * 3.8;
+        const cheerZ = 85.8 + (i % 2) * 2.2;
         const dx = cheerX - f.root.position.x;
         const dz = cheerZ - f.root.position.z;
         const dist = Math.hypot(dx, dz);
@@ -1693,7 +1919,6 @@ export function buildLivingCampus(
         let nx = f.root.position.x + Math.sin(f.root.rotation.y) * step;
         let nz = f.root.position.z + Math.cos(f.root.rotation.y) * step;
 
-        // Smooth separation from player (r = 0.42m + 0.42m = 0.84m)
         if (playerState) {
           const pdx = nx - playerState.x;
           const pdz = nz - playerState.z;
@@ -1705,7 +1930,6 @@ export function buildLivingCampus(
             f.target = pickPointInZone(f.homeZone);
           }
         }
-        // Solid resolution against walls, vehicles, guards, media crew & all other fans
         if (collision) {
           const res = collision.resolveCircle(nx, nz, 0.42, f.root.position);
           nx = res.x; nz = res.z;
@@ -1722,17 +1946,15 @@ export function buildLivingCampus(
       }
     }
 
-    // -------------------------------------------------------------------------
-    // Update Multi-Person Media Crews (event-reactive cameras + REC LED + gestures)
-    // -------------------------------------------------------------------------
+    // Update Multi-Person Media Crews (event-reactive cameras within 45m)
     const activeEvents = [];
     if (argState.active) activeEvents.push({ x: argState.scenePos.x, z: argState.scenePos.z });
-    if (partyState.active) activeEvents.push({ x: 34, z: 80 });
+    if (partyState.active) activeEvents.push({ x: 0, z: 76 });
     for (const suv of patrolSuvs) {
       if (suv.responding || suv.speed > 0.5) activeEvents.push({ x: suv.root.position.x, z: suv.root.position.z });
     }
     for (const c of civCars) {
-      if (c.root.visible && (c.mode === "APPROACH" || c.mode === "EXIT_BAY") && c.root.position.z < 150) {
+      if (c.root.visible && (c.mode === "APPROACH" || c.mode === "EXIT_BAY") && c.root.position.z < 245) {
         activeEvents.push({ x: c.root.position.x, z: c.root.position.z });
       }
     }
@@ -1742,7 +1964,7 @@ export function buildLivingCampus(
       if (m.role === "cameraman") {
         if (m.recMat) m.recMat.emissiveIntensity = recPulse;
         let targetYaw = m.baseYaw + Math.sin(elapsed * 0.45 + m.phase) * 0.08;
-        let nearestD = 38;
+        let nearestD = 45;
         for (const ev of activeEvents) {
           const d = Math.hypot(ev.x - m.root.position.x, ev.z - m.root.position.z);
           if (d < nearestD) {

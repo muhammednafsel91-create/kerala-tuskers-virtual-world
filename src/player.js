@@ -11,8 +11,8 @@ import { createContactShadowTexture, createJerseyTextures } from "./textures.js"
 export function createPlayer(scene) {
   const player = new THREE.Group();
   player.name = "KTFCPlayer";
-  // Spawn on Main North-South Approach Road looking North toward Stadium Zone & Phase-1 Roof
-  player.position.set(0, 0.04, 72);
+  // Spawn on South Main Avenue looking North between P07 & P08 toward P02 Fan Plaza & P01 Stadium Zone
+  player.position.set(0, 0.04, 166);
 
   const fallback = new THREE.Group();
   player.add(fallback);

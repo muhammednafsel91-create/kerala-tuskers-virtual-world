@@ -119,7 +119,7 @@ function createLeafyCanopyGeo() {
   }));
 }
 
-function isInsideClearZone(x, z, margin = 4.5) {
+function isInsideAnyPlotOrRoad(x, z, margin = 3.5) {
   for (const zDef of MASTER_PLAN_ZONES) {
     if (
       Math.abs(x - zDef.cx) <= zDef.w / 2 + margin &&
@@ -136,47 +136,49 @@ function isInsideClearZone(x, z, margin = 4.5) {
       return true;
     }
   }
-  // Keep Main Gate plaza, Security Office (-20, 140), signboard, drainage gutter & rainwater pond free of trees
-  if (Math.abs(x) < 24 && z > 120) return true;
-  if (x >= -30 && x <= -10 && z >= 132 && z <= 149) return true;
-  if (Math.hypot(x - 15, z - 38.5) < 9) return true;
-  if (x >= 62 && x <= 102 && z >= 72 && z <= 100) return true;
-  if (x >= 4 && x <= 86 && z >= 52 && z <= 58) return true;
-  if (x >= 79 && x <= 85 && z >= 52 && z <= 78) return true;
+  // Keep Main Gate plaza & South Endless Highway corridor clear
+  if (Math.abs(x) < 16 && z >= 130 && z <= 700) return true;
+  // Keep P06 driveway apron clear (x ∈ [-130..-114], z ∈ [145..160])
+  if (x >= -132 && x <= -112 && z >= 144 && z <= 162) return true;
+  // Keep P08 fast-exit apron clear
+  if (x >= 4 && x <= 16 && z >= 170 && z <= 200) return true;
   return false;
 }
 
+/**
+ * Dynamically identifies all 26 Master Plan v2 plots and primary avenues for the bottom-left HUD.
+ */
 export function getZoneNameAt(x, z) {
-  if (z >= 62 && z <= 134) {
-    if (x > 5 && x <= 60) return "FAN PLAZA";
-    if (x < -5 && x >= -60) return "PARKING LOT";
-  }
-  if (z >= 32 && z <= 150 && Math.abs(x) <= 5) return "MAIN APPROACH ROAD";
   for (const zone of MASTER_PLAN_ZONES) {
     if (Math.abs(x - zone.cx) <= zone.w / 2 && Math.abs(z - zone.cz) <= zone.d / 2) {
-      return zone.label;
+      return `${zone.id} · ${zone.label}`;
     }
   }
+  for (const r of CAMPUS_ROADS) {
+    if (Math.abs(x - r.cx) <= r.w / 2 && Math.abs(z - r.cz) <= r.d / 2) {
+      return r.label;
+    }
+  }
+  if (Math.abs(x) <= 9 && z > 250) return "SOUTH MAIN AVENUE";
   return "MAIN GROUNDS";
 }
 
 export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = false } = {}) {
   const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy() || 4, isMobile ? 4 : 8);
   const root = new THREE.Group();
-  root.name = "KTFC_400x300_MasterPlanCampus";
+  root.name = "KTFC_640x540_MasterPlanV2";
   scene.add(root);
 
-  const obstacles = [];
   const collision = createCollisionWorld();
   const wettableMats = [];
   const byId = Object.fromEntries(MASTER_PLAN_ZONES.map((z) => [z.id, z]));
 
-  const grassTex = createGrassTextures(maxAniso, [52, 42]);
-  const lateriteTex = createLateriteTextures(maxAniso, [10, 8], "#945b3e");
-  const roadTexNS = createRoadTextures(maxAniso, [1, 12], true);
-  const roadTexEW = createRoadTextures(maxAniso, [1, 28], true);
+  const grassTex = createGrassTextures(maxAniso, [74, 62]);
+  const lateriteTex = createLateriteTextures(maxAniso, [12, 9], "#945b3e");
+  const roadTexNS = createRoadTextures(maxAniso, [1, 14], true);
+  const roadTexEW = createRoadTextures(maxAniso, [1, 42], true);
   const plainRoadTex = createRoadTextures(maxAniso, [1, 1], false);
-  const concreteTex = createConcreteTextures(maxAniso, [8, 2], "#8c8f8a");
+  const concreteTex = createConcreteTextures(maxAniso, [10, 4], "#8c8f8a");
   const woodTex = createWoodTextures(maxAniso, [2, 2]);
   const barkTex = createPalmBarkTextures(maxAniso);
   const parkingTex = createParkingLotTexture(maxAniso);
@@ -202,7 +204,12 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     roughnessMap: roadTexEW.roughnessMap, roughness: 0.86,
   });
   roadEWMat.userData.dryRoughness = 0.86;
-  wettableMats.push(roadNSMat, roadEWMat);
+  const plainAsphaltMat = new THREE.MeshStandardMaterial({
+    map: plainRoadTex.map, bumpMap: plainRoadTex.bumpMap, bumpScale: 0.04,
+    roughnessMap: plainRoadTex.roughnessMap, roughness: 0.86,
+  });
+  plainAsphaltMat.userData.dryRoughness = 0.86;
+  wettableMats.push(roadNSMat, roadEWMat, plainAsphaltMat);
 
   const concreteMat = new THREE.MeshStandardMaterial({
     map: concreteTex.map, bumpMap: concreteTex.bumpMap, bumpScale: 0.06, roughness: 0.9,
@@ -217,34 +224,35 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     color: "#fff4d2", emissive: new THREE.Color("#ffd889"), emissiveIntensity: 0.12, roughness: 0.2,
   });
 
-  // 1. 400m x 300m Flat Campus Ground + Endless South Highway Corridor + Rolling Kerala Hills
-  const terrainGeo = new THREE.PlaneGeometry(980, 1240, 88, 92);
+  // 1. 640m x 540m Flat Campus Ground + Endless South Highway Corridor + Rolling Kerala Hills
+  const terrainGeo = new THREE.PlaneGeometry(1420, 1780, 96, 104);
   terrainGeo.rotateX(-Math.PI / 2);
-  terrainGeo.translate(0, 0, 160);
+  terrainGeo.translate(0, 0, 180);
   const tPos = terrainGeo.attributes.position;
   const tCol = new Float32Array(tPos.count * 3);
   const cFlat = new THREE.Color("#aeb9a2");
-  const cHill = new THREE.Color("#708d69");
-  const cFar = new THREE.Color("#5c7a60");
+  const cHill = new THREE.Color("#6e8c67");
+  const cFar = new THREE.Color("#5a785e");
   const tmpC = new THREE.Color();
 
   for (let i = 0; i < tPos.count; i++) {
     const x = tPos.getX(i), z = tPos.getZ(i);
-    const flatDist = Math.max(Math.abs(x) - KTFC_CONFIG.CAMPUS_WIDTH / 2, Math.abs(z) - KTFC_CONFIG.CAMPUS_DEPTH / 2, 0);
-    // Keep a smooth flat corridor along the endless entrance highway (z ∈ [134..560], |x| <= 16)
-    const onHighway = z >= 134 && z <= 560;
-    const hwyBlend = onHighway ? THREE.MathUtils.smoothstep(Math.abs(x), 14, 48) : 1.0;
+    const dxOut = Math.max(KTFC_CONFIG.CAMPUS_MIN_X - x, x - KTFC_CONFIG.CAMPUS_MAX_X, 0);
+    const dzOut = Math.max(KTFC_CONFIG.CAMPUS_MIN_Z - z, z - KTFC_CONFIG.CAMPUS_MAX_Z, 0);
+    const flatDist = Math.max(dxOut, dzOut);
+    const onHighway = z >= 220 && z <= 740;
+    const hwyBlend = onHighway ? THREE.MathUtils.smoothstep(Math.abs(x), 18, 56) : 1.0;
     let y = 0;
     if (flatDist > 0) {
-      const b = THREE.MathUtils.smoothstep(flatDist, 0, 75) * hwyBlend;
-      const r1 = Math.sin(x * 0.015 + 0.7) * Math.cos(z * 0.014 - 0.2) * 20;
-      const r2 = Math.sin((x - z) * 0.01) * 14 + Math.cos(x * 0.028 + z * 0.024) * 6;
-      const outer = THREE.MathUtils.smoothstep(flatDist, 25, 240) * 44;
+      const b = THREE.MathUtils.smoothstep(flatDist, 0, 90) * hwyBlend;
+      const r1 = Math.sin(x * 0.012 + 0.7) * Math.cos(z * 0.011 - 0.2) * 26;
+      const r2 = Math.sin((x - z) * 0.008) * 18 + Math.cos(x * 0.022 + z * 0.02) * 8;
+      const outer = THREE.MathUtils.smoothstep(flatDist, 35, 320) * 56;
       y = Math.max(0, (r1 + r2 + outer) * b);
     }
     tPos.setY(i, y);
-    tmpC.copy(cFlat).lerp(cHill, THREE.MathUtils.clamp(y / 30, 0, 1));
-    if (flatDist > 90) tmpC.lerp(cFar, THREE.MathUtils.smoothstep(flatDist, 90, 260));
+    tmpC.copy(cFlat).lerp(cHill, THREE.MathUtils.clamp(y / 36, 0, 1));
+    if (flatDist > 120) tmpC.lerp(cFar, THREE.MathUtils.smoothstep(flatDist, 120, 340));
     tCol[i * 3] = tmpC.r; tCol[i * 3 + 1] = tmpC.g; tCol[i * 3 + 2] = tmpC.b;
   }
   terrainGeo.setAttribute("color", new THREE.BufferAttribute(tCol, 3));
@@ -253,14 +261,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   terrain.receiveShadow = true;
   root.add(terrain);
 
-  const plainAsphaltMat = new THREE.MeshStandardMaterial({
-    map: plainRoadTex.map, bumpMap: plainRoadTex.bumpMap, bumpScale: 0.04,
-    roughnessMap: plainRoadTex.roughnessMap, roughness: 0.86,
-  });
-  plainAsphaltMat.userData.dryRoughness = 0.86;
-  wettableMats.push(plainAsphaltMat);
-
-  // 2. Paved 10m Approach Roads + Clean Line-Free Asphalt Intersection Pads + Clipped Sidewalks
+  // 2. Complete Zero-Overlap Road Grid (10–16m wide avenues + Endless South Avenue to z=+660)
   for (const r of CAMPUS_ROADS) {
     if (r.dir === "ns") {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.d), roadNSMat);
@@ -279,114 +280,104 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     }
   }
 
-  // Solid plain asphalt intersection boxes covering all 3 T-junctions so edge lines never cut across asphalt
-  for (const [ix, iz] of [[-93, 47], [0, 47], [93, 47]]) {
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(10.1, 10.1), plainAsphaltMat);
+  // Plain line-free asphalt intersection boxes at EVERY EW/NS junction
+  const junctions = [
+    [0, 140, 16.4, 16.4], [-66, 140, 10.4, 16.4], [66, 140, 10.4, 16.4], [202.5, 140, 12.4, 16.4],
+    [-108, 52.5, 16.4, 12.4], [-66, 52.5, 10.4, 12.4], [66, 52.5, 10.4, 12.4], [104, 52.5, 12.4, 12.4], [202.5, 52.5, 12.4, 12.4],
+    [-166, -106, 10.4, 14.4], [-108, -106, 16.4, 14.4], [104, -106, 12.4, 14.4], [202.5, -106, 12.4, 14.4],
+    [-166, -216, 10.4, 14.4], [104, -216, 12.4, 14.4], [202.5, -216, 12.4, 14.4],
+  ];
+  for (const [ix, iz, iw, id] of junctions) {
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(iw, id), plainAsphaltMat);
     pad.rotation.x = -Math.PI / 2;
-    pad.position.set(ix, 0.036, iz);
+    pad.position.set(ix, 0.037, iz);
     pad.receiveShadow = true;
     root.add(pad);
   }
 
-  // Endless South Entrance Highway extension (z = 150 -> z = 540, 390m straight into hills & fog!)
-  const hwyTex = createRoadTextures(maxAniso, [1, 39], true);
+  // Endless South Main Highway (z = 250 -> z = 660, 410m straight into fog!)
+  const hwyTex = createRoadTextures(maxAniso, [1, 42], true);
   const hwyMat = new THREE.MeshStandardMaterial({
     map: hwyTex.map, bumpMap: hwyTex.bumpMap, bumpScale: 0.04,
     roughnessMap: hwyTex.roughnessMap, roughness: 0.86,
   });
   hwyMat.userData.dryRoughness = 0.86;
   wettableMats.push(hwyMat);
-  const hwyMesh = new THREE.Mesh(new THREE.PlaneGeometry(10, 390), hwyMat);
+  const hwyMesh = new THREE.Mesh(new THREE.PlaneGeometry(16, 410), hwyMat);
   hwyMesh.rotation.x = -Math.PI / 2;
-  hwyMesh.position.set(0, 0.034, 345);
+  hwyMesh.position.set(0, 0.034, 455);
   hwyMesh.receiveShadow = true;
   root.add(hwyMesh);
 
-  // Mathematical interval clipper: removes every overlap with perpendicular roads + buffer
+  // P06 North Parking Driveway Apron (x = -122, z ∈ [148..158.2]) & P08 Fast-Exit Apron (x ∈ [8..13.5], z = 185)
+  const p06Apron = new THREE.Mesh(new THREE.PlaneGeometry(12, 11.2), plainAsphaltMat);
+  p06Apron.rotation.x = -Math.PI / 2;
+  p06Apron.position.set(-122, 0.036, 153);
+  p06Apron.receiveShadow = true;
+  root.add(p06Apron);
+
+  const p08Apron = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 16), plainAsphaltMat);
+  p08Apron.rotation.x = -Math.PI / 2;
+  p08Apron.position.set(10.6, 0.036, 185);
+  p08Apron.receiveShadow = true;
+  root.add(p08Apron);
+
+  // Flush interval-clipped sidewalks along main avenues (ZERO concrete crossing junctions!)
   const clipIntervals = (start, end, blocked) => {
     let segs = [[start, end]];
     for (const [bMin, bMax] of blocked) {
       const next = [];
       for (const [s, e] of segs) {
-        if (bMax <= s || bMin >= e) {
-          next.push([s, e]);
-        } else {
-          if (bMin > s + 0.4) next.push([s, bMin]);
-          if (bMax < e - 0.4) next.push([bMax, e]);
+        if (bMax <= s || bMin >= e) next.push([s, e]);
+        else {
+          if (bMin > s + 0.5) next.push([s, bMin]);
+          if (bMax < e - 0.5) next.push([bMax, e]);
         }
       }
       segs = next;
     }
     return segs;
   };
-
-  const addSidewalkNS = (x, z1, z2, extraBlocked = []) => {
-    const blocked = [[41.8, 52.2], ...extraBlocked];
-    for (const [a, b] of clipIntervals(z1, z2, blocked)) {
-      const len = b - a;
-      if (len <= 0.5) continue;
-      const sw = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.075, len), concreteMat);
-      sw.position.set(x, 0.038, (a + b) / 2);
-      sw.receiveShadow = true;
-      root.add(sw);
-    }
-  };
-  const addSidewalkEW = (z, x1, x2) => {
-    // Strictly exclude ALL 3 NS road boxes + 0.25m margin so zero concrete crosses any junction
-    const blocked = [[-98.25, -87.75], [-5.25, 5.25], [87.75, 98.25]];
+  const addSidewalkEW = (z, x1, x2, blocked) => {
     for (const [a, b] of clipIntervals(x1, x2, blocked)) {
-      const len = b - a;
-      if (len <= 0.5) continue;
-      const sw = new THREE.Mesh(new THREE.BoxGeometry(len, 0.075, 1.7), concreteMat);
-      sw.position.set((a + b) / 2, 0.038, z);
+      if (b - a <= 0.8) continue;
+      const sw = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.07, 1.5), concreteMat);
+      sw.position.set((a + b) / 2, 0.035, z);
       sw.receiveShadow = true;
       root.add(sw);
     }
   };
+  addSidewalkEW(131.2, -302, 302, [[-71.5, -60.5], [60.5, 71.5], [196, 209]]);
+  addSidewalkEW(148.8, -302, 302, [[-129, -115], [-8.5, 8.5]]);
 
-  // Main NS Approach Road (x = 0): clipped cleanly at EW Boulevard & Parking Gate opening (z ∈ [81.8..94.2])
-  addSidewalkNS(-5.95, 32, 150, [[81.8, 94.2]]);
-  addSidewalkNS(5.95, 32, 150);
-
-  // EW Cross Boulevard (z = 47): clipped cleanly at West, Main NS, and East junctions
-  for (const sz of [40.95, 53.05]) {
-    addSidewalkEW(sz, -188, 188);
-  }
-
-  // West Connector (x = -93) & East Connector (x = +93): clipped north of EW Boulevard
-  addSidewalkNS(-98.95, -80, 41.8);
-  addSidewalkNS(-87.05, -80, 41.8);
-  addSidewalkNS(87.05, -68, 41.8);
-  addSidewalkNS(98.95, -68, 41.8);
-
-  // 3. Auto-Scheduled Streetlamps (ON at 18:15, OFF at 06:00)
+  // 3. Instanced Streetlamps along primary avenues & Endless South Highway
   const lampCoords = [];
-  for (let x = -175; x <= 175; x += 35) {
-    if (Math.abs(x) < 12 || Math.abs(Math.abs(x) - 93) < 10) continue;
-    lampCoords.push([x, 53.2], [x, 40.8]);
+  for (let x = -280; x <= 280; x += 40) {
+    if (Math.abs(x) < 12 || Math.abs(x + 66) < 10 || Math.abs(x - 66) < 10 || Math.abs(x - 202.5) < 10) continue;
+    lampCoords.push([x, 149.4], [x, 130.6]);
   }
-  for (let z = 62; z <= 132; z += 22) {
-    if (z >= 80 && z <= 96) {
-      lampCoords.push([6.3, z]);
+  for (let x = -280; x <= 280; x += 56) {
+    if (Math.abs(x + 108) < 12 || Math.abs(x - 104) < 12 || Math.abs(x - 202.5) < 12) continue;
+    lampCoords.push([x, -98.0], [x, -224.2]);
+  }
+  for (let z = 166; z <= 610; z += 44) {
+    if (z >= 174 && z <= 198) {
+      lampCoords.push([-9.4, z]);
       continue;
     }
-    lampCoords.push([-6.3, z], [6.3, z]);
+    lampCoords.push([-9.4, z], [9.4, z]);
   }
-  // Subtle streetlamps continuing down the endless South entrance highway
-  for (let z = 162; z <= 466; z += 38) {
-    lampCoords.push([-6.4, z], [6.4, z]);
-  }
-  const poleGeo = new THREE.CylinderGeometry(0.1, 0.14, 6.4, 7);
+  const poleGeo = new THREE.CylinderGeometry(0.11, 0.16, 7.2, 7);
   const lampPostInst = new THREE.InstancedMesh(poleGeo, darkMetalMat, lampCoords.length);
-  const bulbGeo = new THREE.BoxGeometry(0.72, 0.18, 0.38);
+  const bulbGeo = new THREE.BoxGeometry(0.82, 0.18, 0.42);
   const lampBulbInst = new THREE.InstancedMesh(bulbGeo, lampBulbMat, lampCoords.length);
   const dummy = new THREE.Object3D();
   lampCoords.forEach(([lx, lz], i) => {
-    dummy.position.set(lx, 3.2, lz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+    dummy.position.set(lx, 3.6, lz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
     lampPostInst.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(lx, 6.45, lz); dummy.updateMatrix();
+    dummy.position.set(lx, 7.25, lz); dummy.updateMatrix();
     lampBulbInst.setMatrixAt(i, dummy.matrix);
-    collision.addCircle(lx, lz, 0.28, "lamp_post");
+    collision.addCircle(lx, lz, 0.3, "lamp_post");
   });
   lampPostInst.instanceMatrix.needsUpdate = true;
   lampBulbInst.instanceMatrix.needsUpdate = true;
@@ -394,217 +385,170 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   lampBulbInst.computeBoundingSphere();
   root.add(lampPostInst, lampBulbInst);
 
-  // Reusable clean gold plot border & corner bollards helper
-  const addPlotBorder = (z, colorHex = "#d4af37") => {
-    const bMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45, metalness: 0.5 });
-    const n = new THREE.Mesh(new THREE.BoxGeometry(z.w, 0.24, 0.24), bMat); n.position.set(z.cx, 0.12, z.cz - z.d / 2);
+  // Reusable slim gold perimeter border + corner bollards + grounded signboard helper
+  const plotBorderMat = new THREE.MeshStandardMaterial({ color: "#d4af37", roughness: 0.42, metalness: 0.56 });
+  const bollGeo = new THREE.CylinderGeometry(0.22, 0.26, 1.35, 8);
+  const addPlotBorder = (z) => {
+    const n = new THREE.Mesh(new THREE.BoxGeometry(z.w, 0.22, 0.26), plotBorderMat); n.position.set(z.cx, 0.11, z.cz - z.d / 2);
     const s = n.clone(); s.position.z = z.cz + z.d / 2;
-    const e = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, z.d), bMat); e.position.set(z.cx + z.w / 2, 0.12, z.cz);
+    const e = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, z.d), plotBorderMat); e.position.set(z.cx + z.w / 2, 0.11, z.cz);
     const wt = e.clone(); wt.position.x = z.cx - z.w / 2;
     root.add(n, s, e, wt);
-    const bollGeo = new THREE.CylinderGeometry(0.2, 0.24, 1.4, 8);
     for (const [bx, bz] of [
       [z.cx - z.w / 2, z.cz - z.d / 2], [z.cx + z.w / 2, z.cz - z.d / 2],
       [z.cx - z.w / 2, z.cz + z.d / 2], [z.cx + z.w / 2, z.cz + z.d / 2],
     ]) {
-      const b = new THREE.Mesh(bollGeo, goldMat); b.position.set(bx, 0.7, bz); b.castShadow = true; root.add(b);
+      const b = new THREE.Mesh(bollGeo, goldMat); b.position.set(bx, 0.68, bz); b.castShadow = !isSoftwareGl; root.add(b);
     }
   };
 
-  // 4. ZONE 1: Main Stadium Zone (0, -35), 172 x 140m — Construction + Phase-1 Retractable Roof
-  const stadiumZone = byId.stadium;
+  // 4. P01: Main Stadium Zone (0, -25), 180 x 140m — Construction preview + Retractable Roof state machine
+  const stadiumZone = byId.P01;
   const construction = buildConstructionZone(root, stadiumZone, { maxAniso, isSoftwareGl, collision });
   wettableMats.push(...construction.wettableMats);
-
-  // Grounded Entrance Signboard placed cleanly OUTSIDE the South Fence (zero tree clipping!)
   const stadiumSign = buildSignboard(
-    createSignboardTexture("MAIN STADIUM ZONE", "TARGET 60,000  ·  EXPANDABLE 90,000", "PHASE 1", maxAniso),
-    woodMat, darkMetalMat, 8.6, 3.1,
+    createSignboardTexture("MAIN STADIUM ZONE", "TARGET 60K → 90K+  ·  RETRACTABLE ROOF", "P01", maxAniso),
+    woodMat, darkMetalMat, 9.2, 3.1,
   );
-  stadiumSign.position.set(14.5, 0, stadiumZone.cz + stadiumZone.d / 2 + 3.8);
+  stadiumSign.position.set(16.5, 0, stadiumZone.cz + stadiumZone.d / 2 - 2.2);
   root.add(stadiumSign);
-  collision.addBoxCentered(14.5, stadiumZone.cz + stadiumZone.d / 2 + 3.8, 8.8, 0.9, "stadium_sign");
+  collision.addBoxCentered(16.5, stadiumZone.cz + stadiumZone.d / 2 - 2.2, 9.4, 0.9, "p01_sign");
 
-  // 5. ZONE 2: KTFC Mall & Parking Complex Reserved Plot (-130, 95), 120 x 80m (no interior yet)
-  const tr = byId.training;
-  const mallPad = new THREE.Mesh(new THREE.BoxGeometry(tr.w, 0.08, tr.d), lateriteMat);
-  mallPad.position.set(tr.cx, 0.02, tr.cz);
-  mallPad.receiveShadow = true;
-  root.add(mallPad);
-
-  const mallFoot = new THREE.Mesh(new THREE.BoxGeometry(tr.w - 18, 0.14, tr.d - 16), concreteMat);
-  mallFoot.position.set(tr.cx, 0.08, tr.cz);
-  mallFoot.receiveShadow = true;
-  root.add(mallFoot);
-
-  addPlotBorder(tr);
-  const mallSign = buildSignboard(
-    createSignboardTexture("KTFC MALL & PARKING COMPLEX", "FUTURE COMMERCIAL & PARKING PHASE", "ZONE 02", maxAniso),
-    woodMat, darkMetalMat, 8.6, 3.0,
-  );
-  mallSign.position.set(tr.cx + 38, 0, tr.cz - tr.d / 2 - 2.0);
-  mallSign.rotation.y = Math.PI;
-  root.add(mallSign);
-
-  // 6. ZONE 3: Split into West Walled Parking Lot (clean asphalt) & East Fan Plaza (stone tiles + gold trim)
-  const pk = byId.parking;
-  const parkMat = new THREE.MeshStandardMaterial({
-    map: parkingTex, roughness: 0.88,
-  });
-  parkMat.userData.dryRoughness = 0.88;
-  wettableMats.push(parkMat);
-  const westParkPlane = new THREE.Mesh(new THREE.PlaneGeometry(55, pk.d), parkMat);
-  westParkPlane.rotation.x = -Math.PI / 2;
-  westParkPlane.position.set(-32.5, 0.030, pk.cz);
-  westParkPlane.receiveShadow = true;
-  root.add(westParkPlane);
-
-  // Driveway apron linking Main NS Road (x = -5) straight through open Parking Gate (x = -10, z ∈ [82..94])
-  const gateApron = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 11.4), plainAsphaltMat);
-  gateApron.rotation.x = -Math.PI / 2;
-  gateApron.position.set(-7.6, 0.0335, 88);
-  gateApron.receiveShadow = true;
-  root.add(gateApron);
-
-  // Clean matte sandstone/slate Fan Plaza (ZERO parking lines, yellow dividers, or bus bay text!)
-  const fanPlazaMat = new THREE.MeshStandardMaterial({
-    map: fanPlazaTex, roughness: 0.91,
-  });
+  // 5. P02: Fan Plaza surface (0, +95, 120 x 70m) — matte stone tiles + gold border trim
+  const p02 = byId.P02;
+  const fanPlazaMat = new THREE.MeshStandardMaterial({ map: fanPlazaTex, roughness: 0.91 });
   fanPlazaMat.userData.dryRoughness = 0.91;
   wettableMats.push(fanPlazaMat);
-  const eastPlazaPlane = new THREE.Mesh(new THREE.PlaneGeometry(55, pk.d), fanPlazaMat);
-  eastPlazaPlane.rotation.x = -Math.PI / 2;
-  eastPlazaPlane.position.set(32.5, 0.031, pk.cz);
-  eastPlazaPlane.receiveShadow = true;
-  root.add(eastPlazaPlane);
+  const p02Plane = new THREE.Mesh(new THREE.PlaneGeometry(p02.w, p02.d), fanPlazaMat);
+  p02Plane.rotation.x = -Math.PI / 2;
+  p02Plane.position.set(p02.cx, 0.032, p02.cz);
+  p02Plane.receiveShadow = true;
+  root.add(p02Plane);
+  addPlotBorder(p02);
 
-  // Gold perimeter trim split around Main NS Road (x ∈ [-5.2..+5.2]) so zero bars cross asphalt
-  const pkBorderMat = new THREE.MeshStandardMaterial({ color: "#c8a951", roughness: 0.45, metalness: 0.5 });
-  for (const bz of [pk.cz - pk.d / 2, pk.cz + pk.d / 2]) {
-    for (const bx of [-32.6, 32.6]) {
-      const seg = new THREE.Mesh(new THREE.BoxGeometry(54.8, 0.22, 0.24), pkBorderMat);
-      seg.position.set(bx, 0.11, bz);
-      root.add(seg);
+  // 6. P06: Walled Car Parking Lot asphalt pad (-122, +190, 115 x 65m)
+  const p06 = byId.P06;
+  const parkMat = new THREE.MeshStandardMaterial({ map: parkingTex, roughness: 0.88 });
+  parkMat.userData.dryRoughness = 0.88;
+  wettableMats.push(parkMat);
+  const p06Plane = new THREE.Mesh(new THREE.PlaneGeometry(p06.w, p06.d), parkMat);
+  p06Plane.rotation.x = -Math.PI / 2;
+  p06Plane.position.set(p06.cx, 0.032, p06.cz);
+  p06Plane.receiveShadow = true;
+  root.add(p06Plane);
+
+  // 7. P07, P08 & P18 leveled pads
+  for (const pid of ["P07", "P08", "P18"]) {
+    const z = byId[pid];
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(z.w, 0.06, z.d), concreteMat);
+    pad.position.set(z.cx, 0.025, z.cz);
+    pad.receiveShadow = true;
+    root.add(pad);
+    addPlotBorder(z);
+  }
+
+  // 8. ALL 19 Reserved Plots: Clean leveled pad + slim gold perimeter border + grounded black-and-gold signboard
+  for (const zone of MASTER_PLAN_ZONES) {
+    if (zone.phase !== "reserved") continue;
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(zone.w, 0.06, zone.d), lateriteMat);
+    pad.position.set(zone.cx, 0.015, zone.cz);
+    pad.receiveShadow = true;
+    root.add(pad);
+
+    const innerPad = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.max(10, zone.w - 8), 0.1, Math.max(10, zone.d - 8)),
+      concreteMat,
+    );
+    innerPad.position.set(zone.cx, 0.04, zone.cz);
+    innerPad.receiveShadow = true;
+    root.add(innerPad);
+
+    addPlotBorder(zone);
+
+    // Grounded black-and-gold signboard facing nearest avenue
+    const signW = Math.min(9.2, Math.max(6.8, zone.w * 0.16));
+    const sign = buildSignboard(
+      createSignboardTexture(zone.label, zone.subtitle, zone.id, maxAniso),
+      woodMat, darkMetalMat, signW, 2.8,
+    );
+    let sx = zone.cx, sz = zone.cz + zone.d / 2 - 2.2, ry = 0;
+    if (zone.cz >= 160) {
+      sz = zone.cz - zone.d / 2 + 2.2;
+      ry = Math.PI;
+    } else if (zone.cz <= -220) {
+      sz = zone.cz + zone.d / 2 - 2.2;
+      ry = 0;
     }
-  }
-  for (const bx of [-pk.w / 2, pk.w / 2]) {
-    const seg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, pk.d), pkBorderMat);
-    seg.position.set(bx, 0.11, pk.cz);
-    root.add(seg);
-  }
-  const bollGeoPk = new THREE.CylinderGeometry(0.2, 0.24, 1.4, 8);
-  for (const [bx, bz] of [
-    [-pk.w / 2, pk.cz - pk.d / 2], [pk.w / 2, pk.cz - pk.d / 2],
-    [-pk.w / 2, pk.cz + pk.d / 2], [pk.w / 2, pk.cz + pk.d / 2],
-  ]) {
-    const b = new THREE.Mesh(bollGeoPk, goldMat); b.position.set(bx, 0.7, bz); b.castShadow = true; root.add(b);
+    sign.position.set(sx, 0, sz);
+    sign.rotation.y = ry;
+    root.add(sign);
+    collision.addBoxCentered(sx, sz, signW + 0.4, 0.9, `${zone.id}_sign`);
   }
 
-  // Main Gate Entrance Arch at (0, +134)
-  const gateZ = pk.cz + pk.d / 2;
+  // 9. P26 Rainwater Harvesting Pond (+230, -250, 110 x 48m) + Grounded Signboard
+  const rainfx = buildRainAndDrainage(root, { concreteMat, isSoftwareGl, maxAniso });
+  collision.addBoxCentered(rainfx.pondBounds.x, rainfx.pondBounds.z, rainfx.pondBounds.w, rainfx.pondBounds.d, "p26_pond");
+  const p26Sign = buildSignboard(
+    createSignboardTexture("RAINWATER HARVESTING POND", "MONSOON RETENTION & DRAINAGE BASIN", "P26", maxAniso),
+    woodMat, darkMetalMat, 8.8, 2.8,
+  );
+  p26Sign.position.set(174, 0, -225.2);
+  root.add(p26Sign);
+  collision.addBoxCentered(174, -225.2, 9.0, 0.9, "p26_sign");
+
+  // 10. Main Campus Gate Arch at (0, 0, +232) spanning 16m South Endless Avenue
+  const gateZ = 232;
   const gate = new THREE.Group();
   gate.position.set(0, 0, gateZ);
-  for (const sx of [-8.8, 8.8]) {
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(2.6, 8.0, 2.6), darkMetalMat);
-    pier.position.set(sx, 4.0, 0); pier.castShadow = true; gate.add(pier);
-    const band = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.45, 2.8), goldMat);
-    band.position.set(sx, 6.4, 0); gate.add(band);
-    obstacles.push({ x: sx, z: gateZ, r: 1.8 });
-    collision.addBoxCentered(sx, gateZ, 2.8, 2.8, "main_gate_pier");
+  for (const sx of [-10.8, 10.8]) {
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(3.0, 9.2, 3.0), darkMetalMat);
+    pier.position.set(sx, 4.6, 0); pier.castShadow = !isSoftwareGl; gate.add(pier);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.5, 3.2), goldMat);
+    band.position.set(sx, 7.2, 0); gate.add(band);
+    collision.addBoxCentered(sx, gateZ, 3.2, 3.2, "main_gate_pier");
   }
-  const arch = new THREE.Mesh(new THREE.BoxGeometry(20.6, 2.2, 2.2), darkMetalMat);
-  arch.position.set(0, 8.6, 0); arch.castShadow = true; gate.add(arch);
-  const gateTex = createSignboardTexture("KERALA TUSKERS FC", "OFFICIAL CAMPUS  ·  400m × 300m", "MAIN GATE", maxAniso);
-  for (const [gz, rot] of [[1.14, 0], [-1.14, Math.PI]]) {
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(15.6, 1.9), new THREE.MeshStandardMaterial({ map: gateTex, roughness: 0.35 }));
-    s.position.set(0, 8.6, gz); s.rotation.y = rot; gate.add(s);
+  const arch = new THREE.Mesh(new THREE.BoxGeometry(24.8, 2.5, 2.6), darkMetalMat);
+  arch.position.set(0, 9.9, 0); arch.castShadow = !isSoftwareGl; gate.add(arch);
+  const gateTex = createSignboardTexture("KERALA TUSKERS FC", "MASTER PLAN v2  ·  640m × 540m", "MAIN GATE", maxAniso);
+  for (const [gz, rot] of [[1.34, 0], [-1.34, Math.PI]]) {
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(19.2, 2.15), new THREE.MeshStandardMaterial({ map: gateTex, roughness: 0.35 }));
+    s.position.set(0, 9.9, gz); s.rotation.y = rot; gate.add(s);
   }
   root.add(gate);
 
-  // 7. ZONE 4: Club HQ & Medical (145, -35), 78 x 70m
-  const hq = byId.club_hq;
-  const hqPad = new THREE.Mesh(new THREE.BoxGeometry(hq.w, 0.08, hq.d), lateriteMat);
-  hqPad.position.set(hq.cx, 0.02, hq.cz); hqPad.receiveShadow = true; root.add(hqPad);
-  const hqFoot = new THREE.Mesh(new THREE.BoxGeometry(46, 0.14, 34), concreteMat);
-  hqFoot.position.set(hq.cx, 0.08, hq.cz); hqFoot.receiveShadow = true; root.add(hqFoot);
-  addPlotBorder(hq);
-  const hqSign = buildSignboard(
-    createSignboardTexture("CLUB HQ & MEDICAL", "ADMIN, SPORTS SCIENCE & RECOVERY", "ZONE 04", maxAniso),
-    woodMat, darkMetalMat, 7.6, 2.8,
-  );
-  hqSign.position.set(hq.cx - hq.w / 2 - 2.6, 0, hq.cz + 18);
-  hqSign.rotation.y = -Math.PI / 2;
-  root.add(hqSign);
-  collision.addBoxCentered(hq.cx - hq.w / 2 - 2.6, hq.cz + 18, 0.9, 7.8, "hq_sign");
-
-  // 8. ZONE 5: Academy & Hostel (146, 93), 80 x 70m
-  const ac = byId.academy;
-  const acPad = new THREE.Mesh(new THREE.BoxGeometry(ac.w, 0.08, ac.d), lateriteMat);
-  acPad.position.set(ac.cx, 0.02, ac.cz); acPad.receiveShadow = true; root.add(acPad);
-  const acFoot = new THREE.Mesh(new THREE.BoxGeometry(48, 0.14, 32), concreteMat);
-  acFoot.position.set(ac.cx, 0.08, ac.cz); acFoot.receiveShadow = true; root.add(acFoot);
-  addPlotBorder(ac);
-  const acSign = buildSignboard(
-    createSignboardTexture("ACADEMY & HOSTEL", "YOUTH DEVELOPMENT & RESIDENCES", "ZONE 05", maxAniso),
-    woodMat, darkMetalMat, 7.6, 2.8,
-  );
-  acSign.position.set(ac.cx - 18, 0, ac.cz - ac.d / 2 - 2.2);
-  acSign.rotation.y = Math.PI;
-  root.add(acSign);
-  collision.addBoxCentered(ac.cx - 18, ac.cz - ac.d / 2 - 2.2, 7.8, 0.9, "academy_sign");
-
-  // 9. ZONE 6: Retail & Museum (-145, -50), 78 x 60m
-  const rt = byId.retail;
-  const rtPad = new THREE.Mesh(new THREE.BoxGeometry(rt.w, 0.08, rt.d), lateriteMat);
-  rtPad.position.set(rt.cx, 0.02, rt.cz); rtPad.receiveShadow = true; root.add(rtPad);
-  const rtFoot = new THREE.Mesh(new THREE.BoxGeometry(44, 0.14, 28), concreteMat);
-  rtFoot.position.set(rt.cx, 0.08, rt.cz); rtFoot.receiveShadow = true; root.add(rtFoot);
-  addPlotBorder(rt);
-  const rtSign = buildSignboard(
-    createSignboardTexture("RETAIL & MUSEUM", "MEGASTORE, TROPHY HALL & CAFE", "ZONE 06", maxAniso),
-    woodMat, darkMetalMat, 7.6, 2.8,
-  );
-  rtSign.position.set(rt.cx + rt.w / 2 + 2.6, 0, rt.cz + 14);
-  rtSign.rotation.y = Math.PI / 2;
-  root.add(rtSign);
-  collision.addBoxCentered(rt.cx + rt.w / 2 + 2.6, rt.cz + 14, 0.9, 7.8, "retail_sign");
-  collision.addBoxCentered(tr.cx + 38, tr.cz - tr.d / 2 - 2.0, 7.8, 0.9, "training_sign");
-
-  // 9b. Automatic Rain Physics, Puddles, Ripples, Flush Slotted Drain Grates & Retention Pond
-  const rainfx = buildRainAndDrainage(root, { concreteMat, isSoftwareGl, maxAniso });
-  collision.addBoxCentered(rainfx.pondBounds.x, rainfx.pondBounds.z, 33.4, 23.4, "retention_pond");
-
-  // 9c. Living Autonomous Campus AI (Walled Parking Gate, Civilian Cars, Security Wing, Fan NPCs, Media Crew)
+  // 11. Active Phase-1 Built Zones & Living AI (P02, P06, P07, P08, P18)
   const living = buildLivingCampus(root, { concreteMat, darkMetalMat, goldMat, woodMat, isSoftwareGl, maxAniso, collision });
 
-  // 10. Kerala Coconut Palms & Leafy Tropical Trees (ZERO pine cones, ZERO trees inside plots/roads!)
+  // 12. Perimeter Buffer Coconut Palms & Tropical Trees (ZERO trees inside ANY plot or road!)
   const rng = createRng(7421);
   const palmPositions = [];
   const treePositions = [];
 
-  // Scenic avenues outside the campus perimeter roads + palms lining the endless South highway
-  for (let x = -180; x <= 180; x += 18) {
-    if (!isInsideClearZone(x, -124, 1)) palmPositions.push([x, -124]);
-    if (!isInsideClearZone(x, -138, 1)) treePositions.push([x, -138]);
+  // North, West, East, and South perimeter greenbelts strictly outside campus plots
+  for (let x = -312; x <= 312; x += 22) {
+    if (!isInsideAnyPlotOrRoad(x, -284, 1.5)) palmPositions.push([x, -284]);
+    if (!isInsideAnyPlotOrRoad(x, -296, 1.5)) treePositions.push([x, -296]);
+    if (Math.abs(x) > 20 && !isInsideAnyPlotOrRoad(x, 238, 1.5)) palmPositions.push([x, 238]);
   }
-  for (let z = 158; z <= 470; z += 24) {
-    palmPositions.push([-11.5 - (rng() * 5.5), z]);
-    palmPositions.push([11.5 + (rng() * 5.5), z + (rng() - 0.5) * 6]);
+  for (let z = -270; z <= 230; z += 22) {
+    if (!isInsideAnyPlotOrRoad(-312, z, 1.5)) palmPositions.push([-312, z]);
+    if (!isInsideAnyPlotOrRoad(312, z, 1.5)) palmPositions.push([312, z]);
+    if (!isInsideAnyPlotOrRoad(-326, z, 1.5)) treePositions.push([-326, z]);
+    if (!isInsideAnyPlotOrRoad(326, z, 1.5)) treePositions.push([326, z]);
   }
+  // Coconut palms lining the Endless South Main Highway
+  for (let z = 254; z <= 610; z += 26) {
+    palmPositions.push([-14.5 - rng() * 6, z]);
+    palmPositions.push([14.5 + rng() * 6, z + (rng() - 0.5) * 6]);
+  }
+  // Subtle outer scenic buffer clusters
   let tries = 0;
-  while (palmPositions.length < 130 && tries < 3000) {
+  while (treePositions.length < 150 && tries < 2500) {
     tries++;
-    const x = (rng() - 0.5) * 410;
-    const z = (rng() - 0.5) * 320;
-    if (isInsideClearZone(x, z, 3.8)) continue;
-    palmPositions.push([x, z]);
-  }
-  tries = 0;
-  while (treePositions.length < 96 && tries < 3000) {
-    tries++;
-    const x = (rng() - 0.5) * 420;
-    const z = (rng() - 0.5) * 330;
-    if (isInsideClearZone(x, z, 4.8)) continue;
+    const x = (rng() - 0.5) * 760;
+    const z = -290 + rng() * 640;
+    if (x > -304 && x < 304 && z > -278 && z < 232) continue;
+    if (isInsideAnyPlotOrRoad(x, z, 5)) continue;
     treePositions.push([x, z]);
   }
 
@@ -649,19 +593,16 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   const palmTints = [new THREE.Color("#3c7435"), new THREE.Color("#528a3d"), new THREE.Color("#2d5e31")];
 
   palmPositions.forEach(([x, z], i) => {
-    const s = 0.78 + rng() * 0.52;
+    const s = 0.8 + rng() * 0.5;
     const ry = rng() * Math.PI * 2;
     const lz = (rng() - 0.5) * 0.14;
     euler.set(0, ry, lz); quat.setFromEuler(euler); scaleV.setScalar(s);
-
     dummy.position.set(x, 0, z); dummy.quaternion.copy(quat); dummy.scale.copy(scaleV); dummy.updateMatrix();
     pTrunkInst.setMatrixAt(i, dummy.matrix);
-
     hubWorld.copy(hubOffset).multiplyScalar(s).applyQuaternion(quat);
     dummy.position.set(x + hubWorld.x, hubWorld.y, z + hubWorld.z); dummy.updateMatrix();
     pCrownInst.setMatrixAt(i, dummy.matrix);
     pCrownInst.setColorAt(i, palmTints[i % palmTints.length]);
-    obstacles.push({ x, z, r: 0.65 * s });
     collision.addCircle(x, z, 0.48 * s, "palm_trunk");
   });
   pTrunkInst.instanceMatrix.needsUpdate = true;
@@ -683,12 +624,11 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
 
   const leafyTints = [new THREE.Color("#2c6230"), new THREE.Color("#3a7536"), new THREE.Color("#497e38"), new THREE.Color("#25532c")];
   treePositions.forEach(([x, z], i) => {
-    const s = 0.82 + rng() * 0.66;
+    const s = 0.86 + rng() * 0.65;
     dummy.position.set(x, 0, z); dummy.rotation.set(0, rng() * Math.PI * 2, 0); dummy.scale.setScalar(s); dummy.updateMatrix();
     lTrunkInst.setMatrixAt(i, dummy.matrix);
     lCanopyInst.setMatrixAt(i, dummy.matrix);
     lCanopyInst.setColorAt(i, leafyTints[i % leafyTints.length]);
-    obstacles.push({ x, z, r: 0.85 * s });
     collision.addCircle(x, z, 0.62 * s, "tree_trunk");
   });
   lTrunkInst.instanceMatrix.needsUpdate = true;

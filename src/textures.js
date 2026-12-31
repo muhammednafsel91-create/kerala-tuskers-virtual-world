@@ -781,3 +781,65 @@ export function createHelpDeskTexture(anisotropy = 4) {
   ctx.fillText("COMPLAINTS / HELP DESK", W / 2, H / 2 + 2);
   return cfgTex(c, { isColor: true, clamp: true, anisotropy });
 }
+
+export function createEmergencySignTexture(anisotropy = 4) {
+  const W = 1024, H = 224;
+  const c = makeCanvas(W, H);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#161213";
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#c92424";
+  ctx.fillRect(0, 0, W, 18);
+  ctx.fillRect(0, H - 18, W, 18);
+  ctx.strokeStyle = "#f5ece8";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(18, 26, W - 36, H - 52);
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ffeded";
+  ctx.font = "900 44px system-ui, Arial, sans-serif";
+  ctx.fillText("FIRE & AMBULANCE EMERGENCY BAY", W / 2, 102);
+  ctx.fillStyle = "#ff9d9d";
+  ctx.font = "800 24px system-ui, Arial, sans-serif";
+  ctx.fillText("24×7 RAPID RESPONSE  ·  KEEP EXIT LANE CLEAR", W / 2, 162);
+  return cfgTex(c, { isColor: true, clamp: true, anisotropy });
+}
+
+export function createPressRoomSignTexture(anisotropy = 4) {
+  const W = 1024, H = 224;
+  const c = makeCanvas(W, H);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#0f1716";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#d4af37";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(12, 12, W - 24, H - 24);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#f4dc88";
+  ctx.font = "900 48px system-ui, Arial, sans-serif";
+  ctx.fillText("KTFC MEDIA PRESS ROOM", W / 2, 100);
+  ctx.fillStyle = "#d9e3e0";
+  ctx.font = "700 25px system-ui, Arial, sans-serif";
+  ctx.fillText("LIVE BROADCAST & OB VAN YARD  ·  P18", W / 2, 162);
+  return cfgTex(c, { isColor: true, clamp: true, anisotropy });
+}
+
+export function createObVanSignTexture(anisotropy = 4) {
+  const W = 512, H = 128;
+  const c = makeCanvas(W, H);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#f0f2f0";
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#141c1a";
+  ctx.fillRect(0, 0, W, 22);
+  ctx.fillStyle = "#d4af37";
+  ctx.fillRect(0, H - 22, W, 22);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#141c1a";
+  ctx.font = "900 36px system-ui, Arial, sans-serif";
+  ctx.fillText("KTFC OB LIVE TV", W / 2, H / 2);
+  return cfgTex(c, { isColor: true, clamp: true, anisotropy });
+}

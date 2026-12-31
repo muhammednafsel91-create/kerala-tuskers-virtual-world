@@ -17,7 +17,7 @@ export function formatGameTime(hour24) {
  * Sky Dome GLSL shader driven continuously by 24h solar elevation + weather cloud cover + stars + lightning.
  */
 export function createSkyDome() {
-  const geo = new THREE.SphereGeometry(560, 32, 20);
+  const geo = new THREE.SphereGeometry(960, 32, 20);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -211,11 +211,11 @@ export function createLightingAndWeather(
   keyLight.castShadow = !isSoftwareGl;
   keyLight.shadow.mapSize.set(isSoftwareGl ? 1024 : 2048, isSoftwareGl ? 1024 : 2048);
   keyLight.shadow.camera.near = 20;
-  keyLight.shadow.camera.far = 420;
-  keyLight.shadow.camera.left = -165;
-  keyLight.shadow.camera.right = 165;
-  keyLight.shadow.camera.top = 155;
-  keyLight.shadow.camera.bottom = -155;
+  keyLight.shadow.camera.far = 720;
+  keyLight.shadow.camera.left = -320;
+  keyLight.shadow.camera.right = 320;
+  keyLight.shadow.camera.top = 290;
+  keyLight.shadow.camera.bottom = -290;
   keyLight.shadow.bias = -0.00045;
   keyLight.shadow.normalBias = 0.04;
   keyLight.shadow.radius = 2.6;
@@ -225,7 +225,7 @@ export function createLightingAndWeather(
   rimLight.position.set(90, 50, -100);
   scene.add(rimLight);
 
-  scene.fog = new THREE.FogExp2(0xc8e0ef, 0.0021);
+  scene.fog = new THREE.FogExp2(0xc8e0ef, 0.00145);
   const rain = createRainSystem(scene, isMobile);
 
   // Pick weighted random next weather state
@@ -398,7 +398,7 @@ export function createLightingAndWeather(
     u.uFlash.value = sim.lightningFlash * 0.68;
 
     // Lights & exposure
-    keyLight.position.copy(_sunDir).multiplyScalar(175);
+    keyLight.position.copy(_sunDir).multiplyScalar(290);
     keyLight.color.copy(_sunCol);
     keyLight.intensity =
       (THREE.MathUtils.lerp(0.85, 2.95, dayFactor) * sim.currentSunMult) + sim.lightningFlash * 3.2;
@@ -410,7 +410,7 @@ export function createLightingAndWeather(
     rimLight.intensity = THREE.MathUtils.lerp(0.52, 0.35, dayFactor);
 
     scene.fog.color.copy(_hor);
-    scene.fog.density = THREE.MathUtils.lerp(0.0026, 0.0018, dayFactor) * sim.currentFogMult;
+    scene.fog.density = THREE.MathUtils.lerp(0.0020, 0.00125, dayFactor) * sim.currentFogMult;
     renderer.toneMappingExposure = THREE.MathUtils.lerp(1.18, 1.06, dayFactor);
 
     if (scene.environment && "environmentIntensity" in scene) {
