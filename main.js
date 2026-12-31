@@ -38,7 +38,8 @@ part(player,new THREE.CapsuleGeometry(.36,.55,5,12),shirt,0,1.35,0);part(player,
 const arms=[],legs=[];for(const s of [-1,1]){const arm=new THREE.Group();arm.position.set(s*.43,1.58,0);part(arm,new THREE.CapsuleGeometry(.105,.55,4,8),shirt,0,-.27,0);part(arm,new THREE.SphereGeometry(.11,12,10),skin,0,-.62,0);player.add(arm);arms.push(arm);const leg=new THREE.Group();leg.position.set(s*.17,.78,0);part(leg,new THREE.CapsuleGeometry(.13,.52,4,8),shorts,0,-.32,0);part(leg,new THREE.CapsuleGeometry(.12,.28,4,8),sock,0,-.68,0);part(leg,new THREE.BoxGeometry(.25,.13,.42),shoe,0,-.88,.12);player.add(leg);legs.push(leg)}
 player.position.set(0,0,19);
 // Load the uploaded custom GLB model. Keep the procedural character as a fallback.
-let characterMixer=null;
+let characterMixer=null,customModel=null,walkBones=[];
+let modelBaseY=0;
 const characterLoader=new GLTFLoader();
 characterLoader.load("./assets/models/ktfc_character_casual.glb.glb",gltf=>{
   const model=gltf.scene;
@@ -46,22 +47,26 @@ characterLoader.load("./assets/models/ktfc_character_casual.glb.glb",gltf=>{
   const bounds=new THREE.Box3().setFromObject(model);
   const size=bounds.getSize(new THREE.Vector3());
   const center=bounds.getCenter(new THREE.Vector3());
-  const height=Math.max(size.y,0.001);
-  const scale=2.2/height;
+  const scale=2.2/Math.max(size.y,0.001);
   model.scale.setScalar(scale);
   model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
   model.rotation.y=Math.PI;
   model.traverse(o=>{
     if(o.isMesh){o.castShadow=true;o.receiveShadow=true}
+    if(o.isBone){
+      const n=o.name.toLowerCase().replace(/[^a-z]/g,"");
+      let side=n.includes("left")||n.includes("l_")||n.startsWith("l")?"left":n.includes("right")||n.includes("r_")||n.startsWith("r")?"right":"";
+      if(!side)return;
+      const isLeg=/(upleg|thigh|upperleg|hip)/.test(n);
+      const isArm=/(upperarm|arm|forearm)/.test(n);
+      const isLower=/(calf|shin|lowerleg|leg)/.test(n);
+      if(isLeg||isArm||isLower)walkBones.push({bone:o,side,kind:isArm?"arm":isLower?"lower":"leg",rest:o.rotation.x});
+    }
   });
-  player.add(model);
-  // Hide the temporary primitive body after the uploaded model loads.
+  player.add(model);customModel=model;modelBaseY=model.position.y;
   player.children.forEach(o=>{if(o!==model)o.visible=false});
-  if(gltf.animations?.length){
-    characterMixer=new THREE.AnimationMixer(model);
-    characterMixer.clipAction(gltf.animations[0]).play();
-  }
-  console.info("Custom KTFC character loaded");
+  if(gltf.animations?.length){characterMixer=new THREE.AnimationMixer(model);characterMixer.clipAction(gltf.animations[0]).play()}
+  console.info("Custom KTFC character loaded; walk bones:",walkBones.length);
 },undefined,error=>console.error("Could not load custom character GLB; using fallback",error));
 const keys=new Set();addEventListener("keydown",e=>{keys.add(e.key.toLowerCase());if(e.key.startsWith("Arrow"))e.preventDefault()});addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
 let yaw=0,pitch=-.17,zoom=13.5,drag=false,lastX=0,lastY=0;const canvas=renderer.domElement;
@@ -71,7 +76,7 @@ function setStick(e){const r=stick.getBoundingClientRect(),max=32;let x=e.client
 stick.addEventListener("pointerdown",e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId);setStick(e)});stick.addEventListener("pointermove",e=>{if(e.pointerId===stickId)setStick(e)});function resetStick(){stickId=null;tf=ts=0;knob.style.transform="translate(0,0)"}stick.addEventListener("pointerup",resetStick);stick.addEventListener("pointercancel",resetStick);
 // Dedicated right-hand look zone on touch screens.
 const look=document.querySelector("#look-area");let lookId=null,lx=0,ly=0;look.addEventListener("pointerdown",e=>{lookId=e.pointerId;lx=e.clientX;ly=e.clientY;look.setPointerCapture(e.pointerId)});look.addEventListener("pointermove",e=>{if(e.pointerId!==lookId)return;yaw-=(e.clientX-lx)*.006;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-ly)*.004,-.55,.2);lx=e.clientX;ly=e.clientY});look.addEventListener("pointerup",()=>lookId=null);look.addEventListener("pointercancel",()=>lookId=null);
-const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);if(characterMixer)characterMixer.update(dt);const f=(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")||keys.has("arrowdown")?1:0)+tf;const s=(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0)+ts;const moving=Math.abs(f)+Math.abs(s)>.08;if(moving){const d=new THREE.Vector3(s,0,-f).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);player.position.addScaledVector(d,dt*10.5);player.position.x=THREE.MathUtils.clamp(player.position.x,-42,42);player.position.z=THREE.MathUtils.clamp(player.position.z,-64,35);player.rotation.y=Math.atan2(d.x,-d.z)}const stride=moving?Math.sin(clock.elapsedTime*10)*.48:0;legs[0].rotation.x=stride;legs[1].rotation.x=-stride;arms[0].rotation.x=-stride*.65;arms[1].rotation.x=stride*.65;const target=new THREE.Vector3(player.position.x,player.position.y+1.45,player.position.z);const offset=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(-pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(zoom);camera.position.lerp(target.clone().add(offset),.09);camera.lookAt(target);const d1=Math.hypot(player.position.x,player.position.z+43);document.querySelector("#location-name").textContent=d1<19?"FUTURE STADIUM ZONE":Math.hypot(player.position.x-24,player.position.z+8)<10?"CLUB PAVILION":"MAIN GROUNDS";renderer.render(scene,camera)}
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);if(characterMixer)characterMixer.update(dt);const f=(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")||keys.has("arrowdown")?1:0)+tf;const s=(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0)+ts;const moving=Math.abs(f)+Math.abs(s)>.08;if(moving){const d=new THREE.Vector3(s,0,-f).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);player.position.addScaledVector(d,dt*10.5);player.position.x=THREE.MathUtils.clamp(player.position.x,-42,42);player.position.z=THREE.MathUtils.clamp(player.position.z,-64,35);player.rotation.y=Math.atan2(d.x,-d.z)}const phase=clock.elapsedTime*9.5;const stride=moving?Math.sin(phase)*.62:0;legs[0].rotation.x=stride;legs[1].rotation.x=-stride;arms[0].rotation.x=-stride*.65;arms[1].rotation.x=stride*.65;if(customModel){customModel.position.y=modelBaseY+(moving?Math.abs(Math.sin(phase*2))*.055:Math.sin(clock.elapsedTime*1.8)*.012);customModel.rotation.z=moving?Math.sin(phase)*.025:0;for(const item of walkBones){const wave=Math.sin(phase+(item.side==="right"?Math.PI:0));const amount=item.kind==="arm"?.48:item.kind==="lower"?.18:.62;item.bone.rotation.x=item.rest+(moving?wave*amount:0)}}const target=new THREE.Vector3(player.position.x,player.position.y+1.45,player.position.z);const offset=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(-pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(zoom);camera.position.lerp(target.clone().add(offset),.09);camera.lookAt(target);const d1=Math.hypot(player.position.x,player.position.z+43);document.querySelector("#location-name").textContent=d1<19?"FUTURE STADIUM ZONE":Math.hypot(player.position.x-24,player.position.z+8)<10?"CLUB PAVILION":"MAIN GROUNDS";renderer.render(scene,camera)}
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener("resize",resize);document.querySelector("#help-button").onclick=()=>document.querySelector("#help-modal").classList.remove("hidden");document.querySelector("#close-help").onclick=()=>document.querySelector("#help-modal").classList.add("hidden");document.querySelector("#help-modal").addEventListener("click",e=>{if(e.target.id==="help-modal")e.currentTarget.classList.add("hidden")});camera.position.set(0,9,20);animate();setTimeout(()=>loading.classList.add("done"),800);
 /* Welcome -> immersive play mode */
 const enterButton=document.querySelector("#enter-world");
