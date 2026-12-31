@@ -55,7 +55,7 @@ characterLoader.load("./assets/models/ktfc_character_casual.glb.glb",gltf=>{
     if(o.isMesh){o.castShadow=true;o.receiveShadow=true}
     if(o.isBone){
       const n=o.name.toLowerCase().replace(/[^a-z]/g,"");
-      let side=n.includes("left")||n.includes("l_")||n.startsWith("l")?"left":n.includes("right")||n.includes("r_")||n.startsWith("r")?"right":"";
+      let side=n.includes("left")||/^(lupper|lfore|larm|lthigh|lleg|lcalf|lshin|lhip)/.test(n)?"left":n.includes("right")||/^(rupper|rfore|rarm|rthigh|rleg|rcalf|rshin|rhip)/.test(n)?"right":"";
       if(!side)return;
       const isLeg=/(upleg|thigh|upperleg|hip)/.test(n);
       const isArm=/(upperarm|arm|forearm)/.test(n);
