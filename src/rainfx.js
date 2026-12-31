@@ -1,13 +1,15 @@
 import * as THREE from "three";
 
+import { createDrainGrateTexture } from "./textures.js";
+
 /**
  * Automatic rain physics & drainage visuals for the 400m x 300m KTFC campus:
  * - Wet ground puddles with animated expanding ripples (fade in with rain, dry slowly after)
- * - Roadside concrete drainage gutter with flowing water draining into a retention pond
+ * - Slim, flush ground-level slotted metal drain grates along the asphalt edge draining into a retention pond
  * - Landscaped Rainwater Retention Pond at (82, 86) clear of all zones/roads
  * - Player shoe splashes when walking/sprinting on wet ground
  */
-export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false } = {}) {
+export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false, maxAniso = 4 } = {}) {
   const group = new THREE.Group();
   group.name = "KTFC_RainAndDrainage";
   parent.add(group);
@@ -50,7 +52,6 @@ export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false
 
       void main() {
         vec2 c = (vUv - 0.5) * 2.0;
-        // Organic slight edge warp
         float ang = atan(c.y, c.x);
         float warp = 1.0 + 0.14 * sin(ang * 3.0) + 0.08 * cos(ang * 5.0 + 1.2);
         float dist = length(c) / warp;
@@ -95,8 +96,26 @@ export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false
     group.add(m);
   }
 
-  // 2. Roadside Concrete Drainage Gutter draining East Boulevard runoff into Retention Pond
-  // Gutter runs East along South edge of Cross Boulevard (x = 8..82, z = 53.3), then South (x = 82, z = 53.3..75)
+  // 2. Slim, flush, ground-level concrete curbs + dark metal slotted drain grates (NO giant raised slabs!)
+  const ewGrateTex = createDrainGrateTexture(maxAniso, [28, 1]);
+  const nsGrateTex = createDrainGrateTexture(maxAniso, [8, 1]);
+  const ewGrateMat = new THREE.MeshStandardMaterial({
+    map: ewGrateTex,
+    roughness: 0.48,
+    metalness: 0.72,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const nsGrateMat = new THREE.MeshStandardMaterial({
+    map: nsGrateTex,
+    roughness: 0.48,
+    metalness: 0.72,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+
   const gutterFlowUniforms = {
     uTime: { value: 0 },
     uFlow: { value: 0 },
@@ -104,6 +123,9 @@ export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false
   const gutterWaterMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
     uniforms: gutterFlowUniforms,
     vertexShader: `
       varying vec2 vUv;
@@ -119,33 +141,48 @@ export function buildRainAndDrainage(parent, { concreteMat, isSoftwareGl = false
       void main() {
         float stream = sin(vUv.x * 28.0 - uTime * (4.0 + uFlow * 6.0)) * 0.5 + 0.5;
         float streak = sin(vUv.y * 12.0 + vUv.x * 16.0 - uTime * 7.5) * 0.5 + 0.5;
-        vec3 col = mix(vec3(0.18, 0.34, 0.42), vec3(0.72, 0.85, 0.94), stream * streak * 0.72);
-        float alpha = smoothstep(0.04, 0.5, uFlow) * 0.78;
+        vec3 col = mix(vec3(0.16, 0.30, 0.38), vec3(0.68, 0.84, 0.94), stream * streak * 0.72);
+        float alpha = smoothstep(0.05, 0.5, uFlow) * 0.68;
         gl_FragColor = vec4(col, alpha);
       }
     `,
   });
 
-  // East-West gutter channel (cleanly south of sidewalk)
-  const ewGutter = new THREE.Mesh(new THREE.BoxGeometry(75, 0.08, 1.25), concreteMat);
-  ewGutter.position.set(45.5, 0.04, 54.95);
-  ewGutter.receiveShadow = true;
-  group.add(ewGutter);
-  const ewWater = new THREE.Mesh(new THREE.PlaneGeometry(74.4, 0.82), gutterWaterMat);
+  // East-West flush slotted grate strictly along outer straight asphalt edge BETWEEN intersections (x ∈ [6.2..86.8])
+  const ewLen = 80.6;
+  const ewMidX = 46.5;
+  const ewGrate = new THREE.Mesh(new THREE.PlaneGeometry(ewLen, 0.48), ewGrateMat);
+  ewGrate.rotation.x = -Math.PI / 2;
+  ewGrate.position.set(ewMidX, 0.039, 51.72);
+  ewGrate.receiveShadow = true;
+  group.add(ewGrate);
+  const ewWater = new THREE.Mesh(new THREE.PlaneGeometry(ewLen - 0.4, 0.24), gutterWaterMat);
   ewWater.rotation.x = -Math.PI / 2;
-  ewWater.position.set(45.5, 0.092, 54.95);
+  ewWater.position.set(ewMidX, 0.043, 51.72);
   group.add(ewWater);
 
-  // North-South feeder channel into the Retention Pond
-  const nsGutter = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.08, 21.0), concreteMat);
-  nsGutter.position.set(82, 0.04, 65.0);
-  nsGutter.receiveShadow = true;
-  group.add(nsGutter);
-  const nsWater = new THREE.Mesh(new THREE.PlaneGeometry(20.6, 0.82), gutterWaterMat);
+  // Slim flush dark-curb lip along that same straight edge (never crosses any junction)
+  const curbMat = new THREE.MeshStandardMaterial({ color: "#4d524f", roughness: 0.9 });
+  const ewCurb = new THREE.Mesh(new THREE.BoxGeometry(ewLen, 0.045, 0.12), curbMat);
+  ewCurb.position.set(ewMidX, 0.025, 52.0);
+  ewCurb.receiveShadow = true;
+  group.add(ewCurb);
+
+  // Subtle North-South flush slotted drain channel feeding south edge (z = 54.0) directly into Retention Pond (z = 75.0)
+  const nsLen = 21.0;
+  const nsMidZ = 64.5;
+  const nsGrate = new THREE.Mesh(new THREE.PlaneGeometry(nsLen, 0.48), nsGrateMat);
+  nsGrate.rotation.order = "YXZ";
+  nsGrate.rotation.x = -Math.PI / 2;
+  nsGrate.rotation.y = -Math.PI / 2;
+  nsGrate.position.set(82, 0.028, nsMidZ);
+  nsGrate.receiveShadow = true;
+  group.add(nsGrate);
+  const nsWater = new THREE.Mesh(new THREE.PlaneGeometry(nsLen - 0.3, 0.24), gutterWaterMat);
   nsWater.rotation.order = "YXZ";
   nsWater.rotation.x = -Math.PI / 2;
   nsWater.rotation.y = -Math.PI / 2;
-  nsWater.position.set(82, 0.092, 65.0);
+  nsWater.position.set(82, 0.032, nsMidZ);
   group.add(nsWater);
 
   // 3. Landscaped Rainwater Retention Pond at (82, 86), 34m x 22m (clear of Parking [x<=60] & Academy [x>=106])

@@ -56,7 +56,7 @@ export const MASTER_PLAN_ZONES = [
   },
   {
     id: "parking",
-    label: "PARKING & FAN PLAZA",
+    label: "FAN PLAZA",
     cx: 0,
     cz: 98,
     w: 120,

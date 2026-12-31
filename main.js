@@ -31,7 +31,7 @@ const loadingEl = document.querySelector("#loading");
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#cde2ef");
 
-const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 760);
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 980);
 const renderer = new THREE.WebGLRenderer({
   antialias: !isSoftwareGl,
   powerPreference: "high-performance",
@@ -62,18 +62,18 @@ const player = createPlayer(scene);
 // Camera Presets & Third-Person Action-Game Controls
 // -----------------------------------------------------------------------------
 const CAM_PRESETS = [
-  { label: "FOLLOW", zoom: 11.5, pitch: 0.25, lookY: 1.85 },
-  { label: "CLOSE", zoom: 6.4, pitch: 0.16, lookY: 1.72 },
-  { label: "AERIAL", zoom: 56.0, pitch: 0.82, lookY: 2.0 },
+  { label: "FOLLOW", zoom: 9.4, pitch: 0.24, lookY: 1.48 },
+  { label: "CLOSE", zoom: 5.2, pitch: 0.14, lookY: 1.42 },
+  { label: "AERIAL", zoom: 56.0, pitch: 0.82, lookY: 1.75 },
 ];
 
 let camPresetIdx = 0;
 let camYaw = 0;          // 0 = looking North (-Z) from South (+Z) toward Stadium Construction Zone
-let camPitch = 0.25;     // positive radians = camera above target looking slightly down
-let camZoom = 11.5;
-let targetZoom = 11.5;
-let targetPitch = 0.25;
-let currentLookY = 1.85;
+let camPitch = 0.24;     // positive radians = camera above target looking slightly down
+let camZoom = 9.4;
+let targetZoom = 9.4;
+let targetPitch = 0.24;
+let currentLookY = 1.48;
 let manualCameraTouched = false;
 let isPlaying = false;
 let welcomeAngle = 0.62;
@@ -339,13 +339,9 @@ function tick() {
     const nx = THREE.MathUtils.clamp(player.group.position.x + _move.x * speed * dt, -192, 192);
     const nz = THREE.MathUtils.clamp(player.group.position.z + _move.z * speed * dt, -142, 142);
 
-    if (!campus.blockedAt(nx, nz)) {
-      player.group.position.x = nx;
-      player.group.position.z = nz;
-    } else {
-      if (!campus.blockedAt(nx, player.group.position.z)) player.group.position.x = nx;
-      if (!campus.blockedAt(player.group.position.x, nz)) player.group.position.z = nz;
-    }
+    const resolved = campus.resolvePlayerCollision(nx, nz, 0.42);
+    player.group.position.x = THREE.MathUtils.clamp(resolved.x, -192, 192);
+    player.group.position.z = THREE.MathUtils.clamp(resolved.z, -142, 146);
   }
 
   // Smooth third-person action-game rotation: character faces camera forward smoothly when turning or moving
@@ -422,7 +418,7 @@ function tick() {
       statusTimeEl.textContent = timeText;
     }
 
-    const weatherText = env.sim.weather.shortName || env.sim.weather.name;
+    const weatherText = env.sim.weather.name;
     const weatherId = env.sim.weather.id;
     if (statusWeatherEl && weatherText !== lastWeatherText) {
       lastWeatherText = weatherText;

@@ -1,12 +1,14 @@
-const CACHE_NAME = "tuskers-world-v8";
+const CACHE_NAME = "tuskers-world-v12";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./style.css",
   "./main.js",
   "./src/config.js",
+  "./src/collision.js",
   "./src/audio.js",
   "./src/rainfx.js",
+  "./src/livingCampus.js",
   "./src/textures.js",
   "./src/environment.js",
   "./src/construction.js",
@@ -37,19 +39,15 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin === self.location.origin && !url.pathname.startsWith("/api/")) {
     event.respondWith(
-      caches.match(request).then(
-        (cached) =>
-          cached ||
-          fetch(request)
-            .then((response) => {
-              if (response.ok) {
-                const copy = response.clone();
-                caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-              }
-              return response;
-            })
-            .catch(() => caches.match("./index.html")),
-      ),
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || caches.match("./index.html"))),
     );
   } else if (url.hostname === "cdn.jsdelivr.net") {
     event.respondWith(

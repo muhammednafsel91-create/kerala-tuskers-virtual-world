@@ -9,10 +9,13 @@ import {
   createPalmBarkTextures,
   createTrainingPitchTexture,
   createParkingLotTexture,
+  createFanPlazaTexture,
   createSignboardTexture,
 } from "./textures.js";
 import { buildConstructionZone, buildSignboard } from "./construction.js";
 import { buildRainAndDrainage } from "./rainfx.js";
+import { buildLivingCampus } from "./livingCampus.js";
+import { createCollisionWorld } from "./collision.js";
 
 function createRng(seed = 5055) {
   let s = seed % 2147483647;
@@ -144,6 +147,11 @@ function isInsideClearZone(x, z, margin = 4.5) {
 }
 
 export function getZoneNameAt(x, z) {
+  if (z >= 62 && z <= 134) {
+    if (x > 5 && x <= 60) return "FAN PLAZA";
+    if (x < -5 && x >= -60) return "PARKING LOT";
+  }
+  if (z >= 32 && z <= 150 && Math.abs(x) <= 5) return "MAIN APPROACH ROAD";
   for (const zone of MASTER_PLAN_ZONES) {
     if (Math.abs(x - zone.cx) <= zone.w / 2 && Math.abs(z - zone.cz) <= zone.d / 2) {
       return zone.label;
@@ -159,6 +167,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   scene.add(root);
 
   const obstacles = [];
+  const collision = createCollisionWorld();
   const wettableMats = [];
   const byId = Object.fromEntries(MASTER_PLAN_ZONES.map((z) => [z.id, z]));
 
@@ -166,11 +175,13 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   const lateriteTex = createLateriteTextures(maxAniso, [10, 8], "#945b3e");
   const roadTexNS = createRoadTextures(maxAniso, [1, 12], true);
   const roadTexEW = createRoadTextures(maxAniso, [1, 28], true);
-  const concreteTex = createConcreteTextures(maxAniso, [8, 2], "#a2a49e");
+  const plainRoadTex = createRoadTextures(maxAniso, [1, 1], false);
+  const concreteTex = createConcreteTextures(maxAniso, [8, 2], "#8c8f8a");
   const woodTex = createWoodTextures(maxAniso, [2, 2]);
   const barkTex = createPalmBarkTextures(maxAniso);
   const trainingTex = createTrainingPitchTexture(maxAniso);
   const parkingTex = createParkingLotTexture(maxAniso);
+  const fanPlazaTex = createFanPlazaTexture(maxAniso);
 
   const grassMat = new THREE.MeshStandardMaterial({
     map: grassTex.map, bumpMap: grassTex.bumpMap, bumpScale: 0.14,
@@ -207,9 +218,10 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     color: "#fff4d2", emissive: new THREE.Color("#ffd889"), emissiveIntensity: 0.12, roughness: 0.2,
   });
 
-  // 1. 400m x 300m Flat Campus Ground + Distant Rolling Kerala Hills
-  const terrainGeo = new THREE.PlaneGeometry(880, 760, 84, 76);
+  // 1. 400m x 300m Flat Campus Ground + Endless South Highway Corridor + Rolling Kerala Hills
+  const terrainGeo = new THREE.PlaneGeometry(980, 1240, 88, 92);
   terrainGeo.rotateX(-Math.PI / 2);
+  terrainGeo.translate(0, 0, 160);
   const tPos = terrainGeo.attributes.position;
   const tCol = new Float32Array(tPos.count * 3);
   const cFlat = new THREE.Color("#aeb9a2");
@@ -220,17 +232,20 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   for (let i = 0; i < tPos.count; i++) {
     const x = tPos.getX(i), z = tPos.getZ(i);
     const flatDist = Math.max(Math.abs(x) - KTFC_CONFIG.CAMPUS_WIDTH / 2, Math.abs(z) - KTFC_CONFIG.CAMPUS_DEPTH / 2, 0);
+    // Keep a smooth flat corridor along the endless entrance highway (z ∈ [134..560], |x| <= 16)
+    const onHighway = z >= 134 && z <= 560;
+    const hwyBlend = onHighway ? THREE.MathUtils.smoothstep(Math.abs(x), 14, 48) : 1.0;
     let y = 0;
     if (flatDist > 0) {
-      const b = THREE.MathUtils.smoothstep(flatDist, 0, 75);
+      const b = THREE.MathUtils.smoothstep(flatDist, 0, 75) * hwyBlend;
       const r1 = Math.sin(x * 0.015 + 0.7) * Math.cos(z * 0.014 - 0.2) * 20;
       const r2 = Math.sin((x - z) * 0.01) * 14 + Math.cos(x * 0.028 + z * 0.024) * 6;
-      const outer = THREE.MathUtils.smoothstep(flatDist, 25, 220) * 46;
+      const outer = THREE.MathUtils.smoothstep(flatDist, 25, 240) * 44;
       y = Math.max(0, (r1 + r2 + outer) * b);
     }
     tPos.setY(i, y);
     tmpC.copy(cFlat).lerp(cHill, THREE.MathUtils.clamp(y / 30, 0, 1));
-    if (flatDist > 90) tmpC.lerp(cFar, THREE.MathUtils.smoothstep(flatDist, 90, 220));
+    if (flatDist > 90) tmpC.lerp(cFar, THREE.MathUtils.smoothstep(flatDist, 90, 260));
     tCol[i * 3] = tmpC.r; tCol[i * 3 + 1] = tmpC.g; tCol[i * 3 + 2] = tmpC.b;
   }
   terrainGeo.setAttribute("color", new THREE.BufferAttribute(tCol, 3));
@@ -239,45 +254,128 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   terrain.receiveShadow = true;
   root.add(terrain);
 
-  // 2. Paved 10m Approach Roads & Sidewalks
+  const plainAsphaltMat = new THREE.MeshStandardMaterial({
+    map: plainRoadTex.map, bumpMap: plainRoadTex.bumpMap, bumpScale: 0.04,
+    roughnessMap: plainRoadTex.roughnessMap, roughness: 0.86,
+  });
+  plainAsphaltMat.userData.dryRoughness = 0.86;
+  wettableMats.push(plainAsphaltMat);
+
+  // 2. Paved 10m Approach Roads + Clean Line-Free Asphalt Intersection Pads + Clipped Sidewalks
   for (const r of CAMPUS_ROADS) {
     if (r.dir === "ns") {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.d), roadNSMat);
       m.rotation.x = -Math.PI / 2;
-      m.position.set(r.cx, 0.032, r.cz);
+      m.position.set(r.cx, 0.034, r.cz);
       m.receiveShadow = true;
       root.add(m);
-      for (const sx of [-r.w / 2 - 1.1, r.w / 2 + 1.1]) {
-        const sw = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, r.d), concreteMat);
-        sw.position.set(r.cx + sx, 0.07, r.cz);
-        sw.receiveShadow = true;
-        root.add(sw);
-      }
     } else {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(r.d, r.w), roadEWMat);
       m.rotation.order = "YXZ";
       m.rotation.x = -Math.PI / 2;
       m.rotation.y = Math.PI / 2;
-      m.position.set(r.cx, 0.035, r.cz);
+      m.position.set(r.cx, 0.034, r.cz);
       m.receiveShadow = true;
       root.add(m);
-      for (const sz of [-r.d / 2 - 1.1, r.d / 2 + 1.1]) {
-        const sw = new THREE.Mesh(new THREE.BoxGeometry(r.w, 0.14, 2.1), concreteMat);
-        sw.position.set(r.cx, 0.07, r.cz + sz);
-        sw.receiveShadow = true;
-        root.add(sw);
-      }
     }
   }
+
+  // Solid plain asphalt intersection boxes covering all 3 T-junctions so edge lines never cut across asphalt
+  for (const [ix, iz] of [[-93, 47], [0, 47], [93, 47]]) {
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(10.1, 10.1), plainAsphaltMat);
+    pad.rotation.x = -Math.PI / 2;
+    pad.position.set(ix, 0.036, iz);
+    pad.receiveShadow = true;
+    root.add(pad);
+  }
+
+  // Endless South Entrance Highway extension (z = 150 -> z = 540, 390m straight into hills & fog!)
+  const hwyTex = createRoadTextures(maxAniso, [1, 39], true);
+  const hwyMat = new THREE.MeshStandardMaterial({
+    map: hwyTex.map, bumpMap: hwyTex.bumpMap, bumpScale: 0.04,
+    roughnessMap: hwyTex.roughnessMap, roughness: 0.86,
+  });
+  hwyMat.userData.dryRoughness = 0.86;
+  wettableMats.push(hwyMat);
+  const hwyMesh = new THREE.Mesh(new THREE.PlaneGeometry(10, 390), hwyMat);
+  hwyMesh.rotation.x = -Math.PI / 2;
+  hwyMesh.position.set(0, 0.034, 345);
+  hwyMesh.receiveShadow = true;
+  root.add(hwyMesh);
+
+  // Mathematical interval clipper: removes every overlap with perpendicular roads + buffer
+  const clipIntervals = (start, end, blocked) => {
+    let segs = [[start, end]];
+    for (const [bMin, bMax] of blocked) {
+      const next = [];
+      for (const [s, e] of segs) {
+        if (bMax <= s || bMin >= e) {
+          next.push([s, e]);
+        } else {
+          if (bMin > s + 0.4) next.push([s, bMin]);
+          if (bMax < e - 0.4) next.push([bMax, e]);
+        }
+      }
+      segs = next;
+    }
+    return segs;
+  };
+
+  const addSidewalkNS = (x, z1, z2, extraBlocked = []) => {
+    const blocked = [[41.8, 52.2], ...extraBlocked];
+    for (const [a, b] of clipIntervals(z1, z2, blocked)) {
+      const len = b - a;
+      if (len <= 0.5) continue;
+      const sw = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.075, len), concreteMat);
+      sw.position.set(x, 0.038, (a + b) / 2);
+      sw.receiveShadow = true;
+      root.add(sw);
+    }
+  };
+  const addSidewalkEW = (z, x1, x2) => {
+    // Strictly exclude ALL 3 NS road boxes + 0.25m margin so zero concrete crosses any junction
+    const blocked = [[-98.25, -87.75], [-5.25, 5.25], [87.75, 98.25]];
+    for (const [a, b] of clipIntervals(x1, x2, blocked)) {
+      const len = b - a;
+      if (len <= 0.5) continue;
+      const sw = new THREE.Mesh(new THREE.BoxGeometry(len, 0.075, 1.7), concreteMat);
+      sw.position.set((a + b) / 2, 0.038, z);
+      sw.receiveShadow = true;
+      root.add(sw);
+    }
+  };
+
+  // Main NS Approach Road (x = 0): clipped cleanly at EW Boulevard & Parking Gate opening (z ∈ [81.8..94.2])
+  addSidewalkNS(-5.95, 32, 150, [[81.8, 94.2]]);
+  addSidewalkNS(5.95, 32, 150);
+
+  // EW Cross Boulevard (z = 47): clipped cleanly at West, Main NS, and East junctions
+  for (const sz of [40.95, 53.05]) {
+    addSidewalkEW(sz, -188, 188);
+  }
+
+  // West Connector (x = -93) & East Connector (x = +93): clipped north of EW Boulevard
+  addSidewalkNS(-98.95, -80, 41.8);
+  addSidewalkNS(-87.05, -80, 41.8);
+  addSidewalkNS(87.05, -68, 41.8);
+  addSidewalkNS(98.95, -68, 41.8);
 
   // 3. Auto-Scheduled Streetlamps (ON at 18:15, OFF at 06:00)
   const lampCoords = [];
   for (let x = -175; x <= 175; x += 35) {
-    if (Math.abs(x) < 12) continue;
+    if (Math.abs(x) < 12 || Math.abs(Math.abs(x) - 93) < 10) continue;
     lampCoords.push([x, 53.2], [x, 40.8]);
   }
   for (let z = 62; z <= 132; z += 22) {
+    if (z >= 80 && z <= 96) {
+      lampCoords.push([6.3, z]);
+      continue;
+    }
     lampCoords.push([-6.3, z], [6.3, z]);
+  }
+  // Subtle streetlamps continuing down the endless South entrance highway
+  for (let z = 162; z <= 466; z += 38) {
+    lampCoords.push([-6.4, z], [6.4, z]);
   }
   const poleGeo = new THREE.CylinderGeometry(0.1, 0.14, 6.4, 7);
   const lampPostInst = new THREE.InstancedMesh(poleGeo, darkMetalMat, lampCoords.length);
@@ -289,6 +387,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     lampPostInst.setMatrixAt(i, dummy.matrix);
     dummy.position.set(lx, 6.45, lz); dummy.updateMatrix();
     lampBulbInst.setMatrixAt(i, dummy.matrix);
+    collision.addCircle(lx, lz, 0.28, "lamp_post");
   });
   lampPostInst.instanceMatrix.needsUpdate = true;
   lampBulbInst.instanceMatrix.needsUpdate = true;
@@ -315,7 +414,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
 
   // 4. ZONE 1: Main Stadium Zone (0, -35), 172 x 140m — Construction + Phase-1 Retractable Roof
   const stadiumZone = byId.stadium;
-  const construction = buildConstructionZone(root, stadiumZone, { maxAniso, isSoftwareGl });
+  const construction = buildConstructionZone(root, stadiumZone, { maxAniso, isSoftwareGl, collision });
   wettableMats.push(...construction.wettableMats);
 
   // Grounded Entrance Signboard placed cleanly OUTSIDE the South Fence (zero tree clipping!)
@@ -325,6 +424,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   );
   stadiumSign.position.set(14.5, 0, stadiumZone.cz + stadiumZone.d / 2 + 3.8);
   root.add(stadiumSign);
+  collision.addBoxCentered(14.5, stadiumZone.cz + stadiumZone.d / 2 + 3.8, 8.8, 0.9, "stadium_sign");
 
   // 5. ZONE 2: Training Grounds (-130, 95), 120 x 80m
   const tr = byId.training;
@@ -358,19 +458,59 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   trainSign.rotation.y = Math.PI;
   root.add(trainSign);
 
-  // 6. ZONE 3: Parking & Fan Plaza (0, 98), 120 x 72m + Main Entrance Gate Arch
+  // 6. ZONE 3: Split into West Walled Parking Lot (clean asphalt) & East Fan Plaza (stone tiles + gold trim)
   const pk = byId.parking;
   const parkMat = new THREE.MeshStandardMaterial({
-    map: parkingTex, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    map: parkingTex, roughness: 0.88,
   });
   parkMat.userData.dryRoughness = 0.88;
   wettableMats.push(parkMat);
-  const parkLot = new THREE.Mesh(new THREE.PlaneGeometry(pk.w, pk.d), parkMat);
-  parkLot.rotation.x = -Math.PI / 2;
-  parkLot.position.set(pk.cx, 0.038, pk.cz);
-  parkLot.receiveShadow = true;
-  root.add(parkLot);
-  addPlotBorder(pk, "#c8a951");
+  const westParkPlane = new THREE.Mesh(new THREE.PlaneGeometry(55, pk.d), parkMat);
+  westParkPlane.rotation.x = -Math.PI / 2;
+  westParkPlane.position.set(-32.5, 0.030, pk.cz);
+  westParkPlane.receiveShadow = true;
+  root.add(westParkPlane);
+
+  // Driveway apron linking Main NS Road (x = -5) straight through open Parking Gate (x = -10, z ∈ [82..94])
+  const gateApron = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 11.4), plainAsphaltMat);
+  gateApron.rotation.x = -Math.PI / 2;
+  gateApron.position.set(-7.6, 0.0335, 88);
+  gateApron.receiveShadow = true;
+  root.add(gateApron);
+
+  // Clean matte sandstone/slate Fan Plaza (ZERO parking lines, yellow dividers, or bus bay text!)
+  const fanPlazaMat = new THREE.MeshStandardMaterial({
+    map: fanPlazaTex, roughness: 0.91,
+  });
+  fanPlazaMat.userData.dryRoughness = 0.91;
+  wettableMats.push(fanPlazaMat);
+  const eastPlazaPlane = new THREE.Mesh(new THREE.PlaneGeometry(55, pk.d), fanPlazaMat);
+  eastPlazaPlane.rotation.x = -Math.PI / 2;
+  eastPlazaPlane.position.set(32.5, 0.031, pk.cz);
+  eastPlazaPlane.receiveShadow = true;
+  root.add(eastPlazaPlane);
+
+  // Gold perimeter trim split around Main NS Road (x ∈ [-5.2..+5.2]) so zero bars cross asphalt
+  const pkBorderMat = new THREE.MeshStandardMaterial({ color: "#c8a951", roughness: 0.45, metalness: 0.5 });
+  for (const bz of [pk.cz - pk.d / 2, pk.cz + pk.d / 2]) {
+    for (const bx of [-32.6, 32.6]) {
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(54.8, 0.22, 0.24), pkBorderMat);
+      seg.position.set(bx, 0.11, bz);
+      root.add(seg);
+    }
+  }
+  for (const bx of [-pk.w / 2, pk.w / 2]) {
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, pk.d), pkBorderMat);
+    seg.position.set(bx, 0.11, pk.cz);
+    root.add(seg);
+  }
+  const bollGeoPk = new THREE.CylinderGeometry(0.2, 0.24, 1.4, 8);
+  for (const [bx, bz] of [
+    [-pk.w / 2, pk.cz - pk.d / 2], [pk.w / 2, pk.cz - pk.d / 2],
+    [-pk.w / 2, pk.cz + pk.d / 2], [pk.w / 2, pk.cz + pk.d / 2],
+  ]) {
+    const b = new THREE.Mesh(bollGeoPk, goldMat); b.position.set(bx, 0.7, bz); b.castShadow = true; root.add(b);
+  }
 
   // Main Gate Entrance Arch at (0, +134)
   const gateZ = pk.cz + pk.d / 2;
@@ -382,6 +522,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     const band = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.45, 2.8), goldMat);
     band.position.set(sx, 6.4, 0); gate.add(band);
     obstacles.push({ x: sx, z: gateZ, r: 1.8 });
+    collision.addBoxCentered(sx, gateZ, 2.8, 2.8, "main_gate_pier");
   }
   const arch = new THREE.Mesh(new THREE.BoxGeometry(20.6, 2.2, 2.2), darkMetalMat);
   arch.position.set(0, 8.6, 0); arch.castShadow = true; gate.add(arch);
@@ -406,6 +547,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   hqSign.position.set(hq.cx - hq.w / 2 - 2.6, 0, hq.cz + 18);
   hqSign.rotation.y = -Math.PI / 2;
   root.add(hqSign);
+  collision.addBoxCentered(hq.cx - hq.w / 2 - 2.6, hq.cz + 18, 0.9, 7.8, "hq_sign");
 
   // 8. ZONE 5: Academy & Hostel (146, 93), 80 x 70m
   const ac = byId.academy;
@@ -421,6 +563,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   acSign.position.set(ac.cx - 18, 0, ac.cz - ac.d / 2 - 2.2);
   acSign.rotation.y = Math.PI;
   root.add(acSign);
+  collision.addBoxCentered(ac.cx - 18, ac.cz - ac.d / 2 - 2.2, 7.8, 0.9, "academy_sign");
 
   // 9. ZONE 6: Retail & Museum (-145, -50), 78 x 60m
   const rt = byId.retail;
@@ -436,19 +579,29 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   rtSign.position.set(rt.cx + rt.w / 2 + 2.6, 0, rt.cz + 14);
   rtSign.rotation.y = Math.PI / 2;
   root.add(rtSign);
+  collision.addBoxCentered(rt.cx + rt.w / 2 + 2.6, rt.cz + 14, 0.9, 7.8, "retail_sign");
+  collision.addBoxCentered(tr.cx + 38, tr.cz - tr.d / 2 - 2.0, 7.8, 0.9, "training_sign");
 
-  // 9b. Automatic Rain Physics, Puddles, Ripples, Gutter Drainage & Retention Pond
-  const rainfx = buildRainAndDrainage(root, { concreteMat, isSoftwareGl });
+  // 9b. Automatic Rain Physics, Puddles, Ripples, Flush Slotted Drain Grates & Retention Pond
+  const rainfx = buildRainAndDrainage(root, { concreteMat, isSoftwareGl, maxAniso });
+  collision.addBoxCentered(rainfx.pondBounds.x, rainfx.pondBounds.z, 33.4, 23.4, "retention_pond");
+
+  // 9c. Living Autonomous Campus AI (Walled Parking Gate, Civilian Cars, Security Wing, Fan NPCs, Media Crew)
+  const living = buildLivingCampus(root, { concreteMat, darkMetalMat, goldMat, woodMat, isSoftwareGl, maxAniso, collision });
 
   // 10. Kerala Coconut Palms & Leafy Tropical Trees (ZERO pine cones, ZERO trees inside plots/roads!)
   const rng = createRng(7421);
   const palmPositions = [];
   const treePositions = [];
 
-  // Scenic avenues outside the campus perimeter roads
+  // Scenic avenues outside the campus perimeter roads + palms lining the endless South highway
   for (let x = -180; x <= 180; x += 18) {
     if (!isInsideClearZone(x, -124, 1)) palmPositions.push([x, -124]);
     if (!isInsideClearZone(x, -138, 1)) treePositions.push([x, -138]);
+  }
+  for (let z = 158; z <= 470; z += 24) {
+    palmPositions.push([-11.5 - (rng() * 5.5), z]);
+    palmPositions.push([11.5 + (rng() * 5.5), z + (rng() - 0.5) * 6]);
   }
   let tries = 0;
   while (palmPositions.length < 130 && tries < 3000) {
@@ -521,6 +674,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     pCrownInst.setMatrixAt(i, dummy.matrix);
     pCrownInst.setColorAt(i, palmTints[i % palmTints.length]);
     obstacles.push({ x, z, r: 0.65 * s });
+    collision.addCircle(x, z, 0.48 * s, "palm_trunk");
   });
   pTrunkInst.instanceMatrix.needsUpdate = true;
   pCrownInst.instanceMatrix.needsUpdate = true;
@@ -547,6 +701,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     lCanopyInst.setMatrixAt(i, dummy.matrix);
     lCanopyInst.setColorAt(i, leafyTints[i % leafyTints.length]);
     obstacles.push({ x, z, r: 0.85 * s });
+    collision.addCircle(x, z, 0.62 * s, "tree_trunk");
   });
   lTrunkInst.instanceMatrix.needsUpdate = true;
   lCanopyInst.instanceMatrix.needsUpdate = true;
@@ -555,21 +710,15 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   lCanopyInst.computeBoundingSphere();
   root.add(lTrunkInst, lCanopyInst);
 
-  const blockedAt = (x, z) => {
-    if (construction.blockedAt(x, z)) return true;
-    if (rainfx.blockedAt(x, z)) return true;
-    for (const o of obstacles) {
-      const dx = x - o.x, dz = z - o.z, min = o.r + 0.48;
-      if (dx * dx + dz * dz < min * min) return true;
-    }
-    return false;
-  };
+  const blockedAt = (x, z) => collision.blockedAt(x, z, 0.48);
+  const resolvePlayerCollision = (x, z, radius = 0.48) => collision.resolveCircle(x, z, radius);
 
   const update = (dt, elapsed, sim, playerState) => {
     swayUniforms.uTime.value = elapsed;
     swayUniforms.uWind.value = sim.gustWind ?? sim.currentWind;
     construction.update(dt, elapsed, sim.weather.isRain, sim.drySeconds);
     rainfx.update(dt, elapsed, sim, playerState);
+    living.update(dt, elapsed, sim, playerState);
   };
 
   return {
@@ -582,6 +731,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     wettableMats,
     roofState: construction.roofState,
     blockedAt,
+    resolvePlayerCollision,
     getZoneNameAt,
     update,
   };

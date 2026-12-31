@@ -277,57 +277,88 @@ export function createTrainingPitchTexture(anisotropy = 4) {
 }
 
 export function createParkingLotTexture(anisotropy = 4) {
-  const W = 1024, H = 640;
+  const W = 512, H = 512;
   const rng = createRng(9930);
   const c = makeCanvas(W, H);
   const ctx = c.getContext("2d");
 
-  ctx.fillStyle = "#353a3d"; ctx.fillRect(0, 0, W, H);
-  for (let i = 0; i < 22000; i++) {
-    ctx.fillStyle = rng() > 0.45 ? "rgba(105,112,114,0.18)" : "rgba(18,22,24,0.22)";
+  ctx.fillStyle = "#313639"; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 18000; i++) {
+    ctx.fillStyle = rng() > 0.45 ? "rgba(102,108,112,0.16)" : "rgba(16,19,21,0.22)";
     ctx.fillRect(rng() * W, rng() * H, 2, 2);
   }
-  ctx.strokeStyle = "rgba(240,242,235,0.86)"; ctx.lineWidth = 5;
-  ctx.strokeRect(14, 14, W - 28, H - 28);
-
-  // Left parking bank (cars)
-  for (let i = 0; i <= 5; i++) {
-    const x = 44 + i * 74;
-    ctx.beginPath(); ctx.moveTo(x, 60); ctx.lineTo(x, 220); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x, 320); ctx.lineTo(x, 480); ctx.stroke();
+  for (let i = 0; i < 80; i++) {
+    ctx.fillStyle = rng() > 0.5 ? "rgba(62,68,72,0.08)" : "rgba(22,25,28,0.09)";
+    ctx.beginPath();
+    ctx.arc(rng() * W, rng() * H, 12 + rng() * 34, 0, Math.PI * 2);
+    ctx.fill();
   }
-  ctx.beginPath();
-  ctx.moveTo(44, 60); ctx.lineTo(414, 60);
-  ctx.moveTo(44, 480); ctx.lineTo(414, 480);
-  ctx.stroke();
+  return cfgTex(c, { isColor: true, repeat: [3, 4], anisotropy });
+}
 
-  // Right parking bank + Coach / Team Bus Bay Zone
-  for (let i = 0; i <= 5; i++) {
-    const x = 594 + i * 74;
-    ctx.beginPath(); ctx.moveTo(x, 60); ctx.lineTo(x, 220); ctx.stroke();
+export function createFanPlazaTexture(anisotropy = 4) {
+  const W = 1024, H = 1024;
+  const rng = createRng(6217);
+  const c = makeCanvas(W, H);
+  const ctx = c.getContext("2d");
+
+  // Clean matte sandstone/slate plaza stone paving (zero parking lines or bus text!)
+  ctx.fillStyle = "#6c6960";
+  ctx.fillRect(0, 0, W, H);
+
+  const cols = 12, rows = 16;
+  const tw = W / cols, th = H / rows;
+  const tones = ["#777368", "#6d695f", "#736f65", "#68645b", "#7c776b"];
+  for (let r = 0; r < rows; r++) {
+    const offset = (r % 2) * (tw * 0.5);
+    for (let col = -1; col <= cols; col++) {
+      ctx.fillStyle = tones[Math.floor(rng() * tones.length)];
+      ctx.fillRect(col * tw + offset + 2, r * th + 2, tw - 4, th - 4);
+    }
   }
-  ctx.beginPath(); ctx.moveTo(594, 60); ctx.lineTo(964, 60); ctx.stroke();
-
-  // Yellow striped Bus Bay Zone on South-East quadrant
-  ctx.strokeStyle = "#e0bd56"; ctx.lineWidth = 6;
-  ctx.strokeRect(610, 320, 348, 175);
-  for (let i = 1; i < 3; i++) {
-    ctx.beginPath(); ctx.moveTo(610 + i * 116, 320); ctx.lineTo(610 + i * 116, 495); ctx.stroke();
+  // Fine matte stone grain
+  for (let i = 0; i < 22000; i++) {
+    ctx.fillStyle = rng() > 0.5 ? "rgba(240,235,220,0.06)" : "rgba(24,22,20,0.08)";
+    ctx.fillRect(rng() * W, rng() * H, 2, 2);
   }
-  ctx.fillStyle = "rgba(224,189,86,0.9)";
-  ctx.font = "900 28px system-ui, Arial, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("TEAM & COACH BUS BAYS", 784, 542);
-
-  // Center pedestrian fan plaza promenade border
-  ctx.fillStyle = "rgba(218,182,76,0.85)";
-  ctx.fillRect(468, 20, 12, H - 40);
-  ctx.fillRect(544, 20, 12, H - 40);
-  ctx.fillStyle = "rgba(235,238,232,0.72)";
-  ctx.font = "800 26px system-ui, Arial, sans-serif";
-  ctx.fillText("P  ·  PARKING & FAN PLAZA", 229, 542);
+  // Subtle recessed mortar seams
+  ctx.strokeStyle = "rgba(42,40,36,0.42)";
+  ctx.lineWidth = 3;
+  for (let r = 0; r <= rows; r++) {
+    ctx.beginPath(); ctx.moveTo(0, r * th); ctx.lineTo(W, r * th); ctx.stroke();
+  }
+  for (let r = 0; r < rows; r++) {
+    const offset = (r % 2) * (tw * 0.5);
+    for (let col = 0; col <= cols + 1; col++) {
+      const x = col * tw + offset;
+      ctx.beginPath(); ctx.moveTo(x, r * th); ctx.lineTo(x, (r + 1) * th); ctx.stroke();
+    }
+  }
+  // Subtle darker promenade runner linking Gate -> Stage -> Pavilion
+  ctx.fillStyle = "rgba(38,44,42,0.22)";
+  ctx.fillRect(W * 0.14, 48, W * 0.72, H - 96);
+  // Crisp metallic-gold plaza border trim
+  ctx.strokeStyle = "#d4af37";
+  ctx.lineWidth = 14;
+  ctx.strokeRect(20, 20, W - 40, H - 40);
+  ctx.strokeStyle = "rgba(212,175,55,0.45)";
+  ctx.lineWidth = 5;
+  ctx.strokeRect(48, 48, W - 96, H - 96);
 
   return cfgTex(c, { isColor: true, clamp: true, anisotropy });
+}
+
+export function createAmberGlowTexture() {
+  const S = 128;
+  const c = makeCanvas(S, S);
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(S / 2, S / 2, 4, S / 2, S / 2, S / 2);
+  g.addColorStop(0, "rgba(255,190,48,0.85)");
+  g.addColorStop(0.45, "rgba(255,165,24,0.34)");
+  g.addColorStop(1, "rgba(255,140,10,0.0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  return cfgTex(c, { isColor: true, clamp: true, anisotropy: 2 });
 }
 
 export function createBarricadeStripeTexture(anisotropy = 4) {
@@ -447,4 +478,102 @@ export function createContactShadowTexture() {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, S, S);
   return cfgTex(c, { isColor: true, clamp: true });
+}
+
+export function createDrainGrateTexture(anisotropy = 4, repeat = [16, 1]) {
+  const W = 256, H = 128;
+  const c = makeCanvas(W, H);
+  const ctx = c.getContext("2d");
+  // Dark weathered concrete curb border top & bottom
+  ctx.fillStyle = "#5b5f5c";
+  ctx.fillRect(0, 0, W, H);
+  // Dark cast-iron metal grate frame
+  ctx.fillStyle = "#222629";
+  ctx.fillRect(0, 18, W, H - 36);
+  // Thin slotted recessed drainage channels
+  ctx.fillStyle = "#0b0e10";
+  for (let x = 10; x < W - 8; x += 24) {
+    ctx.fillRect(x, 28, 12, H - 56);
+  }
+  // Center reinforcement rib
+  ctx.fillStyle = "#2e3336";
+  ctx.fillRect(0, H / 2 - 4, W, 8);
+  // Subtle metallic highlight edges
+  ctx.fillStyle = "rgba(180,192,198,0.18)";
+  ctx.fillRect(0, 18, W, 3);
+  ctx.fillRect(0, H - 21, W, 3);
+  return cfgTex(c, { isColor: true, repeat, anisotropy });
+}
+
+export function createSecurityDecalTexture() {
+  const W = 512, H = 128;
+  const c = makeCanvas(W, H);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#121517";
+  ctx.fillRect(0, 0, W, H);
+  // Metallic-gold tactical side stripe
+  ctx.fillStyle = "#d4af37";
+  ctx.fillRect(0, 22, W, 10);
+  ctx.fillRect(0, H - 28, W, 8);
+  // Bold club security title
+  ctx.fillStyle = "#f0d47c";
+  ctx.font = "900 44px system-ui, Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("KTFC SECURITY", W / 2, H / 2 + 2);
+  return cfgTex(c, { isColor: true, clamp: true });
+}
+
+export function createAlertBadgeTexture() {
+  const S = 128;
+  const c = makeCanvas(S, S);
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, S, S);
+  ctx.beginPath();
+  ctx.arc(S / 2, S / 2, 48, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(218, 160, 28, 0.94)";
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = "#1a1f1c";
+  ctx.stroke();
+  ctx.fillStyle = "#131715";
+  ctx.font = "900 72px system-ui, Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("!", S / 2, S / 2 + 4);
+  return cfgTex(c, { isColor: true, clamp: true });
+}
+
+export function createSponsorWallTexture(anisotropy = 4) {
+  const W = 1024, H = 512;
+  const c = makeCanvas(W, H);
+  const ctx = c.getContext("2d");
+  // Matte-black press backdrop with subtle diagonal gold sheen pattern
+  ctx.fillStyle = "#111615";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(212,175,55,0.16)";
+  ctx.lineWidth = 2;
+  for (let x = -H; x < W + H; x += 64) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + H, H); ctx.stroke();
+  }
+  ctx.strokeStyle = "#d4af37";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(14, 14, W - 28, H - 28);
+
+  const labels = ["KERALA TUSKERS FC", "OFFICIAL PARTNER", "KTFC MEDIA", "VIRTUAL CAMPUS"];
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (let r = 0; r < 3; r++) {
+    for (let col = 0; col < 3; col++) {
+      const cx = 180 + col * 332;
+      const cy = 112 + r * 144;
+      const text = labels[(r * 3 + col) % labels.length];
+      ctx.fillStyle = (r + col) % 2 === 0 ? "#e7c96d" : "#ebe6d8";
+      ctx.font = "900 24px system-ui, Arial, sans-serif";
+      ctx.fillText(text, cx, cy);
+      ctx.fillStyle = "rgba(212,175,55,0.5)";
+      ctx.fillRect(cx - 58, cy + 20, 116, 2.5);
+    }
+  }
+  return cfgTex(c, { isColor: true, clamp: true, anisotropy });
 }

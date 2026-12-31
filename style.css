@@ -91,13 +91,18 @@ body.playing .hint{display:none}
 .audio-btn:not(.muted) .a-off{display:none}
 .audio-btn:not(.muted) .a-on{display:block}
 
+/* Keep pill cleanly below header on medium screens so full weather + roof text never crowds header buttons */
+@media (max-width:1020px){
+  .status-pill,body.playing .status-pill{top:calc(52px + env(safe-area-inset-top))}
+}
+
 /* Portrait phone tuning */
 @media (max-width:720px) and (orientation:portrait){
   .hud button{font-size:7.5px;padding:7px 8px}
   .top-actions{gap:4px}
-  .status-pill,body.playing .status-pill{top:calc(54px + env(safe-area-inset-top));font-size:9px;gap:5px;padding:4px 6px 4px 11px}
+  .status-pill,body.playing .status-pill{top:calc(54px + env(safe-area-inset-top));font-size:8.2px;gap:4px;padding:4px 6px 4px 9px}
   body.playing .status-pill{top:calc(44px + env(safe-area-inset-top))}
-  .audio-btn{width:20px;height:20px}
+  .audio-btn{width:19px;height:19px}
   .intro{top:clamp(108px,19vh,156px)}
   .intro h1{font-size:clamp(34px,9.5vw,48px)}
   .intro-copy{max-width:270px;font-size:11px}
@@ -118,7 +123,7 @@ body.playing .hint{display:none}
   .brand-mark{width:28px;height:28px;font-size:10px}
   .brand strong{font-size:8px}
   .brand small{display:none}
-  .status-pill,body.playing .status-pill{top:calc(5px + env(safe-area-inset-top));font-size:8.5px;padding:3px 5px 3px 10px;gap:5px}
+  .status-pill,body.playing .status-pill{top:calc(5px + env(safe-area-inset-top));font-size:8px;padding:3px 5px 3px 9px;gap:4px}
   .weather-icon,.weather-icon .w-ico{width:12px;height:12px}
   .audio-btn{width:18px;height:18px}
   .audio-btn .a-ico{width:10px;height:10px}
@@ -139,7 +144,7 @@ body.playing .hint{display:none}
   .location b{font-size:6px}
   .location strong{font-size:8.5px;margin-top:1px}
 }
-@media (orientation:landscape) and (max-height:600px) and (max-width:640px){
+@media (orientation:landscape) and (max-height:600px) and (max-width:860px){
   .status-pill,body.playing .status-pill{top:calc(36px + env(safe-area-inset-top))}
   .intro{top:calc(70px + env(safe-area-inset-top))}
 }

@@ -287,7 +287,7 @@ function createRetractableRoofPreview(parent, cx, cz, steelMat, goldMat, concret
 /**
  * Builds the official Main Stadium Construction Zone (center: 0, -35; size: 172 x 140m).
  */
-export function buildConstructionZone(parent, zone, { maxAniso = 4, isSoftwareGl = false } = {}) {
+export function buildConstructionZone(parent, zone, { maxAniso = 4, isSoftwareGl = false, collision = null } = {}) {
   const { cx, cz, w, d } = zone;
   const minX = cx - w / 2;
   const maxX = cx + w / 2;
@@ -545,6 +545,30 @@ export function buildConstructionZone(parent, zone, { maxAniso = 4, isSoftwareGl
   coneInst.instanceMatrix.needsUpdate = true;
   coneInst.computeBoundingSphere();
   site.add(coneInst);
+
+  // Register solid colliders in unified 2D collision registry (clear opening at South gate x ∈ [-6.8, +6.8])
+  if (collision) {
+    collision.addBox(minX - 0.35, minZ - 0.35, maxX + 0.35, minZ + 0.35, "stadium_fence_n");
+    collision.addBox(minX - 0.35, minZ - 0.35, minX + 0.35, maxZ + 0.35, "stadium_fence_w");
+    collision.addBox(maxX - 0.35, minZ - 0.35, maxX + 0.35, maxZ + 0.35, "stadium_fence_e");
+    collision.addBox(minX - 0.35, maxZ - 0.35, -7.2, maxZ + 0.35, "stadium_fence_sw");
+    collision.addBox(7.2, maxZ - 0.35, maxX + 0.35, maxZ + 0.35, "stadium_fence_se");
+    // Gate pillars
+    collision.addBoxCentered(-7.2, maxZ, 1.0, 1.0, "gate_pillar_w");
+    collision.addBoxCentered(7.2, maxZ, 1.0, 1.0, "gate_pillar_e");
+    // Site floodlight masts
+    for (const [fx, fz] of [[-52, 22], [52, 22], [-52, -92], [52, -92]]) {
+      collision.addCircle(fx, fz, 0.75, "flood_mast");
+    }
+    // Crane concrete pad, excavator, dump truck, blue Press Room container
+    collision.addBoxCentered(32, -72, 9.2, 9.2, "crane_pad");
+    collision.addCircle(-24, 10, 3.2, "excavator");
+    collision.addBoxCentered(-12, 18, 3.2, 8.8, "dump_truck");
+    collision.addBoxCentered(56, 20, 3.8, 12.0, "press_room_office");
+    // Brick & cement material stacks
+    collision.addBoxCentered(23.2, 21.0, 4.4, 3.6, "brick_stacks");
+    collision.addBoxCentered(16.3, 16.0, 6.4, 1.8, "cement_stacks");
+  }
 
   const blockedAt = (x, z) => {
     // Fence collision walls (open South gate x ∈ [-6.6, +6.6], z = maxZ)
