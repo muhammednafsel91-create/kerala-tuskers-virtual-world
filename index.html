@@ -3,21 +3,78 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#101b19"><title>KERALA TUSKERS FC | Virtual World</title>
+<meta name="description" content="Explore the KERALA TUSKERS FC master-planned 3D club campus.">
+<meta property="og:title" content="KERALA TUSKERS FC | Virtual World">
+<meta property="og:description" content="Explore the KERALA TUSKERS FC master-planned 3D club campus.">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.json"><link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css">
 <style>#reload-world{border:1px solid #d5b66f;background:#d5b66f;color:#101b19;padding:12px 18px;font-weight:800;letter-spacing:.12em;border-radius:3px}#reload-world[hidden]{display:none}</style></head>
 <body>
-<div id="loading"><div class="loader-mark">KT</div><span id="loading-message">PREPARING YOUR WORLD</span><button id="reload-world" hidden>RELOAD WORLD</button></div>
-<header class="hud"><a class="brand" href="./"><span class="brand-mark">KT</span><span><strong>KERALA TUSKERS FC</strong><small>VIRTUAL WORLD</small></span></a><div class="top-actions"><button id="install-button" hidden>INSTALL APP</button><button id="fullscreen-button" aria-label="Fullscreen">⛶</button><button id="help-button">HOW TO PLAY</button></div></header>
+<div id="loading"><div class="loader-mark">KT</div><span id="loading-message">PREPARING YOUR CAMPUS</span><button id="reload-world" hidden>RELOAD WORLD</button></div>
+
+<header class="hud">
+  <a class="brand" href="./"><span class="brand-mark">KT</span><span><strong>KERALA TUSKERS FC</strong><small>VIRTUAL WORLD</small></span></a>
+  <div class="top-actions">
+    <button id="install-button" hidden>INSTALL APP</button>
+    <button id="fullscreen-button" aria-label="Fullscreen">⛶</button>
+    <button id="help-button">HOW TO PLAY</button>
+  </div>
+</header>
+
+<div class="status-pill" aria-label="Campus time, weather and roof status">
+  <span id="status-time">Day 1 · 08:30 AM</span>
+  <span class="pill-sep" aria-hidden="true">·</span>
+  <span id="status-weather">Clear Sunny</span>
+  <span class="pill-sep" aria-hidden="true">·</span>
+  <span id="status-roof">Roof: OPEN</span>
+  <button id="speed-toggle" class="speed-btn" type="button" aria-label="Toggle simulation speed">1x</button>
+</div>
+
 <main>
-<section class="intro" id="welcome-screen"><p class="eyebrow">A WORLD BUILT TOGETHER</p><h1>Welcome to the<br><em>Tuskers World.</em></h1><p class="intro-copy">Explore the club grounds. The future stadium zone is reserved for a later chapter.</p><button id="enter-world" class="enter-button">ENTER WORLD <span>→</span></button></section>
-<div id="world" aria-label="Interactive 3D virtual football world"></div>
-<div class="mobile-controls"><div class="stick-area" id="stick-area"><div class="stick-base"><div class="stick-knob" id="stick-knob"></div></div><span>MOVE</span></div><div class="right-controls"><div class="look-area" id="look-area" aria-label="Swipe to rotate camera"></div><div class="action-buttons"><button id="sprint-button" class="action-button sprint-button">SPRINT</button><button id="jump-button" class="action-button jump-button">JUMP</button><button id="camera-button" class="action-button camera-button" aria-label="Change camera angle">CAM</button></div></div></div>
-<div class="bottom-hud"><span class="location"><b>YOUR LOCATION</b><strong id="location-name">MAIN GROUNDS</strong></span><span class="hint">MOVE · LOOK AROUND</span></div>
+  <section class="intro" id="welcome-screen">
+    <p class="eyebrow">A WORLD BUILT TOGETHER</p>
+    <h1>Welcome to the<br><em>Tuskers World.</em></h1>
+    <p class="intro-copy">Explore the master-planned club campus — from the active Stadium Construction Site to the Training Grounds, Academy, Clubhouse &amp; Fan Plaza.</p>
+    <button id="enter-world" class="enter-button">ENTER WORLD <span>→</span></button>
+  </section>
+
+  <div id="world" aria-label="Interactive 3D Kerala Tuskers FC club campus"></div>
+
+  <div class="mobile-controls">
+    <div class="stick-area" id="stick-area">
+      <div class="stick-base"><div class="stick-knob" id="stick-knob"></div></div>
+      <span>MOVE</span>
+    </div>
+    <div class="action-buttons">
+      <button id="sprint-button" class="action-button sprint-button">SPRINT</button>
+      <button id="jump-button" class="action-button jump-button">JUMP</button>
+      <button id="camera-button" class="action-button camera-button" aria-label="Change camera angle">FOLLOW</button>
+    </div>
+  </div>
+
+  <div class="bottom-hud">
+    <span class="location"><b>YOUR LOCATION</b><strong id="location-name">MAIN GROUNDS</strong></span>
+    <span class="hint">MOVE · SWIPE TO LOOK · PINCH TO ZOOM</span>
+  </div>
 </main>
-<div class="modal hidden" id="help-modal"><div class="modal-card"><button class="close" id="close-help">×</button><p class="eyebrow">CONTROLS</p><h2>Explore the grounds</h2><p><b>W A S D / Arrow keys</b> — Move</p><p><b>On-screen MOVE pad</b> — Walk on mobile</p><p><b>Drag the right side</b> — Look around</p><p><b>Scroll / pinch</b> — Zoom</p><p class="muted">Hold your phone sideways for landscape play. Left pad moves, right side looks around, and the action buttons jump or sprint.</p></div></div>
+
+<div class="modal hidden" id="help-modal">
+  <div class="modal-card">
+    <button class="close" id="close-help">×</button>
+    <p class="eyebrow">CONTROLS</p>
+    <h2>Explore the campus</h2>
+    <p><b>MOVE joystick / W A S D</b> — Walk relative to camera view</p>
+    <p><b>Swipe anywhere on screen</b> — Rotate camera &amp; turn character</p>
+    <p><b>Pinch / Scroll</b> — Zoom in and out</p>
+    <p><b>CAM button (or C)</b> — Cycle Follow, Close &amp; Aerial cams</p>
+    <p><b>SPRINT / Shift · JUMP / Space</b> — Run faster and jump</p>
+    <p><b>1x / 5x status pill</b> — Fast-forward the 24h cycle, weather &amp; retractable roof</p>
+    <p class="muted">Turn your phone sideways for wide landscape play. Streetlamps &amp; site floodlights turn on automatically at 06:15 PM and off at 06:00 AM.</p>
+  </div>
+</div>
+
 <script>
 (()=>{const screen=document.querySelector("#loading"),message=document.querySelector("#loading-message"),retry=document.querySelector("#reload-world");const fail=()=>{if(!screen||screen.classList.contains("done"))return;message.textContent="WORLD IS TAKING LONGER TO LOAD";retry.hidden=false};retry?.addEventListener("click",()=>location.reload());setTimeout(fail,12000);window.addEventListener("error",fail);window.addEventListener("unhandledrejection",fail)})();
 </script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module" src="./main.js"></script>
 </body></html>
