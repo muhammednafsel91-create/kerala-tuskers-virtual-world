@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#101b19"><title>KERALA TUSKERS FC | Virtual World</title>
-<link rel="stylesheet" href="./style.css">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.json"><link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <div id="loading"><div class="loader-mark">KT</div><span>PREPARING YOUR WORLD</span></div>
-<header class="hud"><a class="brand" href="./"><span class="brand-mark">KT</span><span><strong>KERALA TUSKERS FC</strong><small>VIRTUAL WORLD</small></span></a><button id="help-button">HOW TO PLAY</button></header>
+<header class="hud"><a class="brand" href="./"><span class="brand-mark">KT</span><span><strong>KERALA TUSKERS FC</strong><small>VIRTUAL WORLD</small></span></a><div class="top-actions"><button id="install-button" hidden>INSTALL APP</button><button id="fullscreen-button" aria-label="Fullscreen">⛶</button><button id="help-button">HOW TO PLAY</button></div></header>
 <main>
-<section class="intro"><p class="eyebrow">A WORLD BUILT TOGETHER</p><h1>Welcome to the<br><em>Tuskers World.</em></h1><p class="intro-copy">Explore the club grounds. The future stadium zone is reserved for a later chapter.</p></section>
+<section class="intro" id="welcome-screen"><p class="eyebrow">A WORLD BUILT TOGETHER</p><h1>Welcome to the<br><em>Tuskers World.</em></h1><p class="intro-copy">Explore the club grounds. The future stadium zone is reserved for a later chapter.</p><button id="enter-world" class="enter-button">ENTER WORLD <span>→</span></button></section>
 <div id="world" aria-label="Interactive 3D virtual football world"></div>
 <div class="mobile-controls"><div class="stick-area" id="stick-area"><div class="stick-base"><div class="stick-knob" id="stick-knob"></div></div><span>MOVE</span></div><div class="look-area" id="look-area"><span>DRAG TO LOOK</span><i>↗</i></div></div>
-<div class="bottom-hud"><span class="location"><b>YOUR LOCATION</b><strong id="location-name">MAIN GROUNDS</strong></span><span class="hint">WASD / ARROWS · DRAG TO LOOK</span></div>
+<div class="bottom-hud"><span class="location"><b>YOUR LOCATION</b><strong id="location-name">MAIN GROUNDS</strong></span><span class="hint">MOVE · LOOK AROUND</span></div>
 </main>
 <div class="modal hidden" id="help-modal"><div class="modal-card"><button class="close" id="close-help">×</button><p class="eyebrow">CONTROLS</p><h2>Explore the grounds</h2><p><b>W A S D / Arrow keys</b> — Move</p><p><b>On-screen MOVE pad</b> — Walk on mobile</p><p><b>Drag the right side</b> — Look around</p><p><b>Scroll / pinch</b> — Zoom</p><p class="muted">Best experienced in portrait mode on a phone. Rotate only if you prefer a wider view.</p></div></div>
 <script type="module" src="./main.js"></script>

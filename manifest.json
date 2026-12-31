@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "KERALA TUSKERS FC Virtual World",
+  "short_name": "Tuskers World",
+  "description": "Explore the KERALA TUSKERS FC virtual club grounds.",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101b19",
+  "theme_color": "#101b19",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
