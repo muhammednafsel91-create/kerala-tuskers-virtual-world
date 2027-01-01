@@ -310,6 +310,39 @@ body.hud-hidden .show-hud-btn{display:inline-flex}
 .fc-stats strong{display:block;font-size:10px;letter-spacing:.06em;color:#f6e6b2;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fc-foot{margin-top:10px;font-size:7px;font-weight:800;letter-spacing:.18em;color:#d4af37;text-align:center}
 
+/* Official Kerala Tuskers FC Circular Logo Badge */
+.logo-ring{position:relative;overflow:hidden;border:1.5px solid #d4af37;background:#0a0a0a;padding:0;display:grid;place-items:center}
+.club-logo-img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+.logo-fallback{font:700 13px Georgia,serif;color:#f1d57e}
+.loader-mark.logo-ring{width:84px;height:84px;border-width:2px;box-shadow:0 0 32px rgba(212,175,55,0.28)}
+.loader-mark .logo-fallback{font-size:24px}
+.loader-sub{font-size:10px;font-weight:700;letter-spacing:.26em;color:#d4af37;margin-top:-8px;text-transform:uppercase;opacity:.92}
+
+/* Clean Bottom-Right Matte Black & Metallic Gold SVG Icon Buttons */
+.icon-action-cluster{display:grid;grid-template-columns:repeat(3,auto);grid-template-rows:repeat(2,auto);gap:9px;align-items:center;justify-items:center;pointer-events:auto}
+.icon-ctrl-btn{width:46px;height:46px;border-radius:50%;border:1.5px solid rgba(212,175,55,0.72);background:radial-gradient(circle at 35% 25%,#26231c,#121212 75%);color:#f6e29c;display:grid;place-items:center;padding:0;cursor:pointer;touch-action:manipulation;box-shadow:0 6px 18px rgba(0,0,0,0.52),inset 0 0 10px rgba(212,175,55,0.12);transition:transform .12s,background .16s,color .16s,border-color .16s}
+.icon-ctrl-btn:active,.icon-ctrl-btn.pressed{transform:scale(.92);background:linear-gradient(135deg,#e2be6c,#9d7738);color:#121212;border-color:#fff0be}
+.icon-ctrl-btn.active{background:linear-gradient(135deg,#e5c26f,#a88035);color:#121212;border-color:#fff0be;box-shadow:0 0 16px rgba(212,175,55,0.45)}
+.icon-ctrl-btn.icon-ctrl-sm{width:40px;height:40px}
+.icon-ctrl-btn.icon-ctrl-lg{width:62px;height:62px;grid-column:3;grid-row:1 / span 2;border-width:2px;box-shadow:0 8px 24px rgba(0,0,0,0.58),inset 0 0 14px rgba(212,175,55,0.18)}
+.emote-close-btn{width:22px;height:22px;border-radius:50%;border:1px solid rgba(212,175,55,0.52);background:rgba(18,18,18,0.92);color:#f7e5a8;display:grid;place-items:center;padding:0;font-size:14px;line-height:1;cursor:pointer;touch-action:manipulation}
+.emote-close-btn:active{background:#d4af37;color:#121212}
+@media (max-width:720px) and (orientation:portrait){
+  .icon-action-cluster{gap:7px}
+  .icon-ctrl-btn{width:43px;height:43px}
+  .icon-ctrl-btn.icon-ctrl-sm{width:38px;height:38px}
+  .icon-ctrl-btn.icon-ctrl-lg{width:58px;height:58px}
+}
+@media (orientation:landscape) and (max-height:600px){
+  .icon-action-cluster{gap:6px}
+  .icon-ctrl-btn{width:38px;height:38px}
+  .icon-ctrl-btn svg{width:17px;height:17px}
+  .icon-ctrl-btn.icon-ctrl-sm{width:33px;height:33px}
+  .icon-ctrl-btn.icon-ctrl-sm svg{width:15px;height:15px}
+  .icon-ctrl-btn.icon-ctrl-lg{width:50px;height:50px}
+  .icon-ctrl-btn.icon-ctrl-lg svg{width:21px;height:21px}
+}
+
 body.hud-hidden .toast-banner,
 body.hud-hidden .emote-tray,
 body.hud-hidden .skip-flyover-btn{opacity:0 !important;visibility:hidden !important;pointer-events:none !important}

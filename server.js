@@ -45,6 +45,17 @@ app.use((req, res, next) => {
 });
 
 app.use(
+  express.static(path.join(__dirname, "public"), {
+    dotfiles: "ignore",
+    setHeaders(res, filePath) {
+      if (filePath.endsWith(".glb")) {
+        res.setHeader("Content-Type", "model/gltf-binary");
+      }
+    },
+  }),
+);
+
+app.use(
   express.static(__dirname, {
     dotfiles: "ignore",
     index: "index.html",

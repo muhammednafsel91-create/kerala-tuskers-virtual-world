@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "KERALA TUSKERS FC Virtual World",
-  "short_name": "Tuskers World",
-  "description": "Explore the KERALA TUSKERS FC virtual club grounds.",
+  "name": "NAMUKKORU CLUB! | Kerala Tuskers FC",
+  "short_name": "NAMUKKORU CLUB!",
+  "description": "Explore NAMUKKORU CLUB! — the Kerala Tuskers FC virtual club campus.",
   "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",

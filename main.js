@@ -57,9 +57,60 @@ const webglFallbackEl = document.querySelector("#webgl-fallback");
 const webglFallbackTitleEl = document.querySelector("#webgl-fallback-title");
 const webglFallbackMsgEl = document.querySelector("#webgl-fallback-msg");
 
+let displayedLoadPct = 0;
+let targetLoadPct = 0;
+let loadLabel = "INITIALIZING CAMPUS";
+let loadAnimActive = false;
+let loadFinishHoldAt = 0;
+let loadComplete = false;
+
+function renderLoadBar(pct, label) {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  if (loadingFillEl) loadingFillEl.style.width = `${clamped}%`;
+  if (loadingMsgEl) loadingMsgEl.textContent = `${label} · ${clamped}%`;
+}
+
 function setLoadProgress(pct, label) {
-  if (loadingFillEl) loadingFillEl.style.width = `${pct}%`;
-  if (loadingMsgEl) loadingMsgEl.textContent = `${label} · ${pct}%`;
+  if (pct > targetLoadPct) targetLoadPct = Math.min(99, pct);
+  if (label) loadLabel = label;
+  renderLoadBar(displayedLoadPct, loadLabel);
+}
+
+function startSmoothLoadSequence(onComplete) {
+  if (loadAnimActive) return;
+  loadAnimActive = true;
+  let lastT = performance.now();
+  const step = (now) => {
+    const dt = Math.min(0.05, Math.max(0.008, (now - lastT) / 1000));
+    lastT = now;
+
+    if (!loadComplete) {
+      // Smoothly ramp through milestones up to 99%, holding briefly at 99% after first rendered frame
+      if (displayedLoadPct < targetLoadPct) {
+        const speed = displayedLoadPct < 70 ? 68 : displayedLoadPct < 92 ? 42 : 22;
+        displayedLoadPct = Math.min(targetLoadPct, displayedLoadPct + speed * dt);
+        const phaseLabel =
+          displayedLoadPct < 28 ? "PREPARING RENDERER"
+          : displayedLoadPct < 58 ? "BUILDING LIGHTING & WEATHER"
+          : displayedLoadPct < 84 ? "LOADING 26-PLOT CAMPUS"
+          : displayedLoadPct < 98.5 ? "FINALIZING FIRST FRAME"
+          : "STARTING CITY";
+        renderLoadBar(displayedLoadPct, phaseLabel);
+      } else if (targetLoadPct >= 99) {
+        if (!loadFinishHoldAt) loadFinishHoldAt = now;
+        renderLoadBar(99, "STARTING CITY");
+        if (now - loadFinishHoldAt >= 260) {
+          displayedLoadPct = 100;
+          loadComplete = true;
+          renderLoadBar(100, "READY TO EXPLORE");
+          onComplete?.();
+          return;
+        }
+      }
+      requestAnimationFrame(step);
+    }
+  };
+  requestAnimationFrame(step);
 }
 
 function showWebglFallback(title, msg) {
@@ -135,6 +186,8 @@ const campusNav = createCampusNavigation({
     const safe = campus.resolvePlayerCollision(clampedX, clampedZ, 0.42);
     player.group.position.set(safe.x, 0.04, safe.z);
     jumpVelocity = 0;
+    jumpPhase = "ground";
+    jumpPhaseTimer = 0;
     onGround = true;
     const locText = campus.getZoneNameAt(safe.x, safe.z);
     if (locationEl) {
@@ -149,7 +202,7 @@ const campusNav = createCampusNavigation({
 // -----------------------------------------------------------------------------
 const CAM_PRESETS = [
   { label: "FOLLOW", zoom: 9.4, pitch: 0.24, lookY: 1.48 },
-  { label: "CLOSE", zoom: 5.2, pitch: 0.14, lookY: 1.42 },
+  { label: "NEAR", zoom: 5.2, pitch: 0.14, lookY: 1.42 },
   { label: "AERIAL", zoom: 56.0, pitch: 0.82, lookY: 1.75 },
 ];
 
@@ -181,7 +234,6 @@ const _camGoal = new THREE.Vector3();
 const locationEl = document.querySelector("#location-name");
 const cameraBtn = document.querySelector("#camera-button");
 const jumpBtn = document.querySelector("#jump-button");
-const sprintBtn = document.querySelector("#sprint-button");
 const stick = document.querySelector("#stick-area");
 const knob = document.querySelector("#stick-knob");
 const statusTimeEl = document.querySelector("#status-time");
@@ -196,6 +248,7 @@ const runToggleBtn = document.querySelector("#run-toggle-btn");
 const autoWalkBtn = document.querySelector("#auto-walk-btn");
 const emoteToggleBtn = document.querySelector("#emote-toggle-btn");
 const emoteTrayEl = document.querySelector("#emote-tray");
+const emoteCloseBtn = document.querySelector("#emote-close-btn");
 const emoteChips = Array.from(document.querySelectorAll(".emote-chip"));
 
 // Non-blocking top-center Toast Notifications (deduped & auto-fading after ~2.8s)
@@ -288,11 +341,14 @@ canvas.addEventListener(
 // Virtual Joystick, Keyboard, Jump, Sprint, CAM Cycle & Simulation Speed Toggle
 // -----------------------------------------------------------------------------
 const keys = new Set();
-let sprintHeld = false;
 let runToggled = false;
 let autoWalk = false;
 let activeEmote = null;
 let jumpVelocity = 0;
+let jumpPhase = "ground"; // "ground" | "crouch" | "air" | "land"
+let jumpPhaseTimer = 0;
+const CROUCH_DUR = 0.08;
+const LAND_DUR = 0.12;
 let onGround = true;
 let touchForward = 0;
 let touchSide = 0;
@@ -355,9 +411,9 @@ stick?.addEventListener("pointercancel", resetStick);
 stick?.addEventListener("lostpointercapture", resetStick);
 
 function jump() {
-  if (onGround) {
-    jumpVelocity = 7.4;
-    onGround = false;
+  if (onGround && jumpPhase === "ground") {
+    jumpPhase = "crouch";
+    jumpPhaseTimer = 0;
     jumpBtn?.classList.add("pressed");
   }
 }
@@ -371,21 +427,6 @@ jumpBtn?.addEventListener("pointerdown", (e) => {
 const releaseJump = () => jumpBtn?.classList.remove("pressed");
 jumpBtn?.addEventListener("pointerup", releaseJump);
 jumpBtn?.addEventListener("pointercancel", releaseJump);
-
-sprintBtn?.addEventListener("pointerdown", (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  sprintBtn.setPointerCapture?.(e.pointerId);
-  sprintHeld = true;
-  sprintBtn.classList.add("pressed");
-});
-const stopSprint = () => {
-  sprintHeld = false;
-  sprintBtn?.classList.remove("pressed");
-};
-sprintBtn?.addEventListener("pointerup", stopSprint);
-sprintBtn?.addEventListener("pointercancel", stopSprint);
-sprintBtn?.addEventListener("lostpointercapture", stopSprint);
 
 runToggleBtn?.addEventListener("click", (e) => {
   e.stopPropagation();
@@ -403,6 +444,15 @@ emoteToggleBtn?.addEventListener("click", (e) => {
   emoteToggleBtn.classList.toggle("active", open);
   emoteToggleBtn.setAttribute("aria-expanded", String(open));
 });
+function closeEmoteTray() {
+  if (emoteTrayEl) emoteTrayEl.hidden = true;
+  emoteToggleBtn?.classList.remove("active");
+  emoteToggleBtn?.setAttribute("aria-expanded", "false");
+}
+emoteCloseBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  closeEmoteTray();
+});
 for (const chip of emoteChips) {
   chip.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -412,9 +462,7 @@ for (const chip of emoteChips) {
       if (autoWalk) setAutoWalk(false);
       setActiveEmote(em);
     }
-    if (emoteTrayEl) emoteTrayEl.hidden = true;
-    emoteToggleBtn?.classList.remove("active");
-    emoteToggleBtn?.setAttribute("aria-expanded", "false");
+    closeEmoteTray();
   });
 }
 
@@ -424,7 +472,8 @@ cameraBtn?.addEventListener("click", (e) => {
   const preset = CAM_PRESETS[camPresetIdx];
   targetZoom = preset.zoom;
   targetPitch = preset.pitch;
-  cameraBtn.textContent = preset.label;
+  cameraBtn.setAttribute("title", `Camera: ${preset.label}`);
+  cameraBtn.setAttribute("aria-label", `Switch camera view (${preset.label})`);
 });
 
 audioToggleBtn?.addEventListener("click", (e) => {
@@ -614,7 +663,7 @@ function tick() {
   }
   const fwdInput = autoWalk ? 1 : rawFwd;
   const moving = Math.hypot(fwdInput, sideInput) > 0.08;
-  const sprinting = keys.has("shift") || sprintHeld || runToggled;
+  const sprinting = keys.has("shift") || runToggled;
   if (moving && activeEmote) setActiveEmote(null);
 
   if (moving && !flyoverActive) {
@@ -643,15 +692,37 @@ function tick() {
     player.group.rotation.y = dampAngle(player.group.rotation.y, camYaw, 10.5, dt);
   }
 
-  // Jump gravity
-  if (!onGround || jumpVelocity !== 0) {
+  // 4-phase realistic jump physics: crouch dip -> parabolic arc with apex hang-time -> soft landing + dust puff
+  let crouchFactor = 0;
+  if (jumpPhase === "crouch") {
+    jumpPhaseTimer += dt;
+    crouchFactor = Math.sin(Math.min(1, jumpPhaseTimer / CROUCH_DUR) * Math.PI * 0.5);
+    if (jumpPhaseTimer >= CROUCH_DUR) {
+      jumpPhase = "air";
+      jumpPhaseTimer = 0;
+      jumpVelocity = 7.8;
+      onGround = false;
+    }
+  } else if (jumpPhase === "air" || !onGround) {
     player.group.position.y += jumpVelocity * dt;
-    jumpVelocity -= 19.5 * dt;
+    const grav = Math.abs(jumpVelocity) < 2.2 ? 12.2 : 21.8; // Subtle hang-time near apex
+    jumpVelocity -= grav * dt;
     if (player.group.position.y <= 0.04) {
       player.group.position.y = 0.04;
+      player.spawnDustPuff(player.group.position.x, 0.04, player.group.position.z, moving ? 1.15 : 0.9);
       jumpVelocity = 0;
       onGround = true;
+      jumpPhase = "land";
+      jumpPhaseTimer = 0;
       jumpBtn?.classList.remove("pressed");
+    }
+  } else if (jumpPhase === "land") {
+    jumpPhaseTimer += dt;
+    crouchFactor = Math.max(0, 1 - jumpPhaseTimer / LAND_DUR);
+    if (jumpPhaseTimer >= LAND_DUR) {
+      jumpPhase = "ground";
+      jumpPhaseTimer = 0;
+      crouchFactor = 0;
     }
   }
 
@@ -662,8 +733,15 @@ function tick() {
     sprinting,
     onGround,
     emote: moving ? null : activeEmote,
+    onWorldEvent: showToast,
+    onCrash: (d) => weatherAudio.playCrash(d),
+    onSiren: (d) => weatherAudio.playSirenPulse(d),
   });
-  player.update(dt, elapsed, moving, sprinting, 0.04, moving ? null : activeEmote);
+  player.update(dt, elapsed, moving, sprinting, 0.04, moving ? null : activeEmote, {
+    phase: jumpPhase,
+    crouchFactor,
+    vy: jumpVelocity,
+  });
 
   // Camera placement (Welcome orbit -> 5s Intro Flyover -> Normal Follow/Close/Aerial)
   if (!isPlaying) {
@@ -998,6 +1076,8 @@ document.querySelector("#reset-spawn-btn")?.addEventListener("click", () => {
   camYaw = DEFAULT_SPAWN.yaw;
   player.group.rotation.y = camYaw;
   jumpVelocity = 0;
+  jumpPhase = "ground";
+  jumpPhaseTimer = 0;
   onGround = true;
   if (locationEl) {
     lastLocationText = campus.getZoneNameAt(safe.x, safe.z);
@@ -1125,8 +1205,10 @@ if ("serviceWorker" in navigator) {
 
 if (!isSoftwareGl) renderer.compile(scene, camera);
 tick();
-setLoadProgress(100, "READY TO EXPLORE");
-if (enterCityBtn) enterCityBtn.hidden = false;
+targetLoadPct = 99;
+startSmoothLoadSequence(() => {
+  if (enterCityBtn) enterCityBtn.hidden = false;
+});
 
 window.addEventListener("pagehide", () => {
   pauseSimulation();

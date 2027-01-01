@@ -215,61 +215,144 @@ export function createPlayer(scene) {
     }
   })();
 
+  // Lightweight ground dust puff pool triggered on soft landing & jump takeoff
+  const dustCount = 14;
+  const dustGeo = new THREE.SphereGeometry(0.11, 6, 5);
+  const dustMat = new THREE.MeshStandardMaterial({
+    color: "#c8b99e",
+    transparent: true,
+    opacity: 0.45,
+    roughness: 0.95,
+    depthWrite: false,
+  });
+  const dustInst = new THREE.InstancedMesh(dustGeo, dustMat, dustCount);
+  dustInst.frustumCulled = false;
+  const dustDummy = new THREE.Object3D();
+  const dusts = Array.from({ length: dustCount }, () => ({
+    life: 0, maxLife: 0.45, x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0,
+  }));
+  dusts.forEach((_, i) => {
+    dustDummy.position.set(0, -10, 0);
+    dustDummy.scale.setScalar(0.001);
+    dustDummy.updateMatrix();
+    dustInst.setMatrixAt(i, dustDummy.matrix);
+  });
+  dustInst.instanceMatrix.needsUpdate = true;
+  scene.add(dustInst);
+
+  function spawnDustPuff(px, py, pz, strength = 1.0) {
+    for (let i = 0; i < dustCount; i++) {
+      const ang = (i / dustCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+      const spd = (1.1 + Math.random() * 1.4) * strength;
+      const p = dusts[i];
+      p.life = 0.34 + Math.random() * 0.22;
+      p.maxLife = p.life;
+      p.x = px + Math.cos(ang) * 0.14;
+      p.y = py + 0.08;
+      p.z = pz + Math.sin(ang) * 0.14;
+      p.vx = Math.cos(ang) * spd;
+      p.vy = 0.45 + Math.random() * 0.55;
+      p.vz = Math.sin(ang) * spd;
+    }
+  }
+
   let emoteBlend = 0;
 
   return {
     group: player,
-    update(dt, elapsed, moving, sprinting, groundY = 0.04, emote = null) {
+    spawnDustPuff,
+    update(dt, elapsed, moving, sprinting, groundY = 0.04, emote = null, jumpMeta = null) {
       if (mixer) mixer.update(dt);
       const freq = sprinting ? 13.0 : 9.4;
       const stride = moving ? Math.sin(elapsed * freq) * (sprinting ? 1.0 : 0.72) : Math.sin(elapsed * 2.0) * 0.025;
-      legs[0].rotation.x = stride;
-      legs[1].rotation.x = -stride;
 
+      const phase = jumpMeta?.phase || "ground"; // "ground" | "crouch" | "air" | "land"
+      const crouchFactor = jumpMeta?.crouchFactor || 0; // 0..1
+      const airVy = jumpMeta?.vy || 0;
+
+      let targetLegLx = stride;
+      let targetLegRx = -stride;
       let targetArmLx = -stride * 0.78;
       let targetArmRx = stride * 0.78;
       let targetArmLz = 0;
       let targetArmRz = 0;
       let targetTorsoY = moving ? Math.sin(elapsed * freq) * 0.05 : 0;
-      let targetTorsoX = 0;
-      let hopY = 0;
+      let targetTorsoX = moving && sprinting ? 0.08 : 0;
+      let targetTorsoZ = 0;
+      let bodyYOffset = 0;
 
-      const activeEmote = !moving && emote ? emote : null;
-      emoteBlend = THREE.MathUtils.lerp(emoteBlend, activeEmote ? 1 : 0, 1 - Math.exp(-10 * dt));
-
-      if (activeEmote === "wave") {
-        // Right arm raised waving cheerfully side-to-side
-        targetArmRx = -2.45;
-        targetArmRz = -0.35 + Math.sin(elapsed * 10.5) * 0.42;
-        targetArmLx = -0.12;
-        targetArmLz = 0.12;
-        targetTorsoY = Math.sin(elapsed * 2.6) * 0.08;
-      } else if (activeEmote === "clap") {
-        // Both arms angled forward clapping rhythmically at chest level
-        const clapWave = Math.sin(elapsed * 13.5);
-        targetArmLx = -1.25;
-        targetArmRx = -1.25;
-        targetArmLz = -0.46 + Math.abs(clapWave) * 0.34;
-        targetArmRz = 0.46 - Math.abs(clapWave) * 0.34;
-        targetTorsoX = Math.max(0, clapWave) * 0.04;
-      } else if (activeEmote === "celebrate") {
-        // Both arms raised high with celebratory bounce
-        targetArmLx = -2.75 + Math.sin(elapsed * 9.5) * 0.18;
-        targetArmRx = -2.75 + Math.cos(elapsed * 9.5) * 0.18;
-        targetArmLz = 0.36;
-        targetArmRz = -0.36;
-        targetTorsoY = Math.sin(elapsed * 5.0) * 0.12;
-        hopY = Math.max(0, Math.sin(elapsed * 8.2)) * 0.16;
+      if (phase === "crouch") {
+        // Brief knee-bend anticipation dip before takeoff
+        bodyYOffset = -0.14 * crouchFactor;
+        targetLegLx = -0.42 * crouchFactor;
+        targetLegRx = -0.42 * crouchFactor;
+        targetTorsoX = 0.22 * crouchFactor;
+        targetArmLx = 0.48 * crouchFactor;
+        targetArmRx = 0.48 * crouchFactor;
+      } else if (phase === "air") {
+        // Natural mid-air balance & tuck pose blended with velocity
+        const riseT = THREE.MathUtils.clamp((airVy + 4) / 10, 0, 1);
+        targetLegLx = moving ? -0.48 : -0.34 - (1 - riseT) * 0.16;
+        targetLegRx = moving ? 0.42 : 0.28 + riseT * 0.12;
+        targetArmLx = -0.85 - riseT * 0.45;
+        targetArmRx = -0.85 - riseT * 0.45;
+        targetArmLz = 0.48;
+        targetArmRz = -0.48;
+        targetTorsoX = moving ? 0.12 : 0.04;
+      } else if (phase === "land") {
+        // Soft knee-bend absorption on landing recovery
+        bodyYOffset = -0.16 * crouchFactor;
+        targetLegLx = -0.46 * crouchFactor + stride * (1 - crouchFactor);
+        targetLegRx = -0.32 * crouchFactor - stride * (1 - crouchFactor);
+        targetTorsoX = 0.24 * crouchFactor;
+        targetArmLx = 0.28 * crouchFactor - stride * 0.45 * (1 - crouchFactor);
+        targetArmRx = 0.28 * crouchFactor + stride * 0.45 * (1 - crouchFactor);
+        targetArmLz = 0.22 * crouchFactor;
+        targetArmRz = -0.22 * crouchFactor;
       }
 
-      const ak = 1 - Math.exp(-14 * dt);
+      const activeEmote = !moving && phase === "ground" && emote ? emote : null;
+      emoteBlend = THREE.MathUtils.lerp(emoteBlend, activeEmote ? 1 : 0, 1 - Math.exp(-12 * dt));
+
+      if (activeEmote === "wave") {
+        // High clear right-arm wave visible from third-person camera
+        targetArmRx = -2.62;
+        targetArmRz = -0.42 + Math.sin(elapsed * 11.5) * 0.52;
+        targetArmLx = -0.18;
+        targetArmLz = 0.14;
+        targetTorsoY = Math.sin(elapsed * 3.0) * 0.1;
+        targetTorsoZ = -0.05;
+      } else if (activeEmote === "clap") {
+        // Crisp rhythmic two-handed clap right in front of chest
+        const clapWave = Math.sin(elapsed * 13.5);
+        const clapOpen = Math.abs(clapWave);
+        targetArmLx = -1.42;
+        targetArmRx = -1.42;
+        targetArmLz = -0.58 + clapOpen * 0.44;
+        targetArmRz = 0.58 - clapOpen * 0.44;
+        targetTorsoX = (1 - clapOpen) * 0.08;
+        bodyYOffset = (1 - clapOpen) * -0.025;
+      } else if (activeEmote === "celebrate") {
+        // Both arms high overhead with energetic cheer bounce
+        targetArmLx = -2.85 + Math.sin(elapsed * 10.0) * 0.22;
+        targetArmRx = -2.85 + Math.cos(elapsed * 10.0) * 0.22;
+        targetArmLz = 0.46;
+        targetArmRz = -0.46;
+        targetTorsoY = Math.sin(elapsed * 5.2) * 0.16;
+        bodyYOffset = Math.max(0, Math.sin(elapsed * 8.4)) * 0.18;
+      }
+
+      const ak = 1 - Math.exp(-15 * dt);
+      legs[0].rotation.x = THREE.MathUtils.lerp(legs[0].rotation.x, targetLegLx, ak);
+      legs[1].rotation.x = THREE.MathUtils.lerp(legs[1].rotation.x, targetLegRx, ak);
       arms[0].rotation.x = THREE.MathUtils.lerp(arms[0].rotation.x, targetArmLx, ak);
       arms[1].rotation.x = THREE.MathUtils.lerp(arms[1].rotation.x, targetArmRx, ak);
       arms[0].rotation.z = THREE.MathUtils.lerp(arms[0].rotation.z, targetArmLz, ak);
       arms[1].rotation.z = THREE.MathUtils.lerp(arms[1].rotation.z, targetArmRz, ak);
       torso.rotation.y = THREE.MathUtils.lerp(torso.rotation.y, targetTorsoY, ak);
       torso.rotation.x = THREE.MathUtils.lerp(torso.rotation.x, targetTorsoX, ak);
-      fallback.position.y = THREE.MathUtils.lerp(fallback.position.y, hopY, 1 - Math.exp(-16 * dt));
+      torso.rotation.z = THREE.MathUtils.lerp(torso.rotation.z, targetTorsoZ, ak);
+      fallback.position.y = THREE.MathUtils.lerp(fallback.position.y, bodyYOffset, 1 - Math.exp(-18 * dt));
 
       // Realistic periodic eyelid blink every ~3.8 seconds
       const blinkCycle = elapsed % 3.8;
@@ -279,7 +362,7 @@ export function createPlayer(scene) {
       }
 
       if (customModel) {
-        customModel.position.y = modelBaseY + hopY;
+        customModel.position.y = modelBaseY + bodyYOffset;
         if (mixer) {
           const desired = moving ? (sprinting ? "run" : "walk") : "idle";
           const next = actions[desired] || actions.walk || actions.idle;
@@ -297,11 +380,32 @@ export function createPlayer(scene) {
         }
       }
 
-      const h = Math.max(0, player.position.y - groundY + hopY);
+      // Update landing dust puff particles
+      let anyDust = false;
+      for (let i = 0; i < dustCount; i++) {
+        const p = dusts[i];
+        if (p.life > 0) {
+          anyDust = true;
+          p.life -= dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.z += p.vz * dt;
+          p.vy -= 1.6 * dt;
+          const t = Math.max(0, p.life / p.maxLife);
+          const sc = p.life > 0 ? (0.55 + (1 - t) * 1.4) * Math.min(1, t * 2.2) : 0.001;
+          dustDummy.position.set(p.x, Math.max(0.05, p.y), p.z);
+          dustDummy.scale.setScalar(sc);
+          dustDummy.updateMatrix();
+          dustInst.setMatrixAt(i, dustDummy.matrix);
+        }
+      }
+      if (anyDust) dustInst.instanceMatrix.needsUpdate = true;
+
+      const h = Math.max(0, player.position.y - groundY + bodyYOffset);
       contactShadow.position.set(player.position.x, groundY + 0.025, player.position.z);
-      const sc = Math.max(0.55, 1 - h * 0.14);
+      const sc = Math.max(0.5, 1 - h * 0.15);
       contactShadow.scale.set(sc, sc, 1);
-      contactShadow.material.opacity = Math.max(0.15, 0.58 - h * 0.12);
+      contactShadow.material.opacity = Math.max(0.14, 0.58 - h * 0.13);
     },
   };
 }

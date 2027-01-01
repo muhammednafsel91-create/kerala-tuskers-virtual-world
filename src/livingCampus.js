@@ -13,6 +13,7 @@ import {
   createPressRoomSignTexture,
   createObVanSignTexture,
 } from "./textures.js";
+import { createEmergencyManager } from "./emergencies.js";
 
 function dampAngle(current, target, lambda, dt) {
   const diff = Math.atan2(Math.sin(target - current), Math.cos(target - current));
@@ -1525,11 +1526,37 @@ export function buildLivingCampus(
   const argState = {
     active: false,
     escorting: false,
-    timerUntilNext: 120 + Math.random() * 60, // Every ~2-3 minutes
+    timerUntilNext: 26 + Math.random() * 12, // First scuffle early so clearly observable; ~2-3 min thereafter
     pair: [0, 2],
-    scenePos: new THREE.Vector3(-4, 0.04, 106),
+    scenePos: new THREE.Vector3(-4, 0.04, 112),
     assignedSuv: null,
   };
+
+  // Two visible Security Officer NPCs who step out of the KTFC SECURITY SUV during Fan Plaza arguments
+  const argOfficers = [
+    createNpcMesh({ shirtColor: "#141719", pantsColor: "#111315", skinColor: "#a77452", role: "guard" }),
+    createNpcMesh({ shirtColor: "#141719", pantsColor: "#111315", skinColor: "#8f5d3e", role: "guard" }),
+  ];
+  for (const off of argOfficers) {
+    off.root.visible = false;
+    group.add(off.root);
+    collision?.addDynamicCircle(() => (off.root.visible ? off.root.position : null), 0.42, "sec_officer");
+  }
+
+  // Autonomous Main Concourse Road Accidents + Fire Truck, Ambulance & Traffic Control Officer
+  const emergencies = createEmergencyManager({
+    group,
+    createNpcMesh,
+    createVehicle,
+    createFireTruck,
+    createAmbulance,
+    parkedFireTruck: fireTruck,
+    parkedAmbulance: ambulance,
+    headlightMat: vehicleHeadlightMat,
+    taillightMat: vehicleTaillightMat,
+    isSoftwareGl,
+    collision,
+  });
 
   const partyState = {
     active: false,
@@ -1635,6 +1662,8 @@ export function buildLivingCampus(
     obVan.mastLedMat.emissiveIntensity = Math.sin(elapsed * 3.6) > 0 ? 3.6 : 0.2;
     obVan.dishPivot.rotation.y = Math.sin(elapsed * 0.18) * 0.18;
 
+    const tBlock = emergencies.getTrafficBlock();
+
     // Automatic Fan Base Party (every 2–3 in-game days, dry evening 18:30–22:30)
     const isDryEvening = sim.hour >= 18.5 && sim.hour <= 22.5 && !sim.weather.isRain && sim.weather.id !== "monsoon";
     if (!partyState.active && isDryEvening && sim.day - partyState.lastPartyDay >= partyState.cooldownDays) {
@@ -1727,8 +1756,15 @@ export function buildLivingCampus(
       else if (car.mode === "EXIT_BAY") stepDef = car.exitSteps[car.wpIdx];
       else stepDef = { x: 3.8, z: HIGHWAY_DESPAWN_Z, yaw: 0, reverse: false, waitBarrier: false };
 
+      const effZ =
+        tBlock.active &&
+        Math.abs(stepDef.z - tBlock.blockedZ) < 2.4 &&
+        Math.abs(car.root.position.z - tBlock.blockedZ) < 6.0 &&
+        Math.abs(car.root.position.x - tBlock.x) < 18.0
+          ? tBlock.openZ
+          : stepDef.z;
       const dx = stepDef.x - car.root.position.x;
-      const dz = stepDef.z - car.root.position.z;
+      const dz = effZ - car.root.position.z;
       const dist = Math.hypot(dx, dz);
       const moveYaw = dist > 0.05 ? Math.atan2(dx, dz) : stepDef.yaw;
 
@@ -1793,16 +1829,17 @@ export function buildLivingCampus(
       }
     }
 
-    // Periodic Harmless Fan Argument Scheduler in P02 Fan Plaza
+    // Periodic Harmless Fan Argument Scheduler in visible central P02 Fan Plaza
     if (!argState.active) {
       argState.timerUntilNext -= dt;
       if (argState.timerUntilNext <= 0) {
         argState.active = true;
         fans[0].arguing = true;
         fans[2].arguing = true;
-        argState.scenePos.set(-6 + Math.random() * 12, 0.04, 102 + Math.random() * 8);
+        argState.scenePos.set(-8 + Math.random() * 16, 0.04, 108 + Math.random() * 10);
         fans[0].target.set(argState.scenePos.x - 0.95, 0.04, argState.scenePos.z);
         fans[2].target.set(argState.scenePos.x + 0.95, 0.04, argState.scenePos.z);
+        playerState?.onWorldEvent?.("Security alert near Fan Plaza!");
 
         let best = patrolSuvs[0];
         let bestD = Infinity;
@@ -1838,9 +1875,37 @@ export function buildLivingCampus(
       if (suv.responding) {
         if (suv.respondPhase === "TO_SCENE") {
           targetPos = suv.respondTarget;
+          if (playerState) {
+            const dSuv = Math.hypot(playerState.x - suv.root.position.x, playerState.z - suv.root.position.z);
+            playerState.onSiren?.(dSuv);
+          }
         } else if (suv.respondPhase === "CALMING") {
           suv.speed = THREE.MathUtils.lerp(suv.speed, 0, 1 - Math.exp(-6 * dt));
           suv.respondTimer -= dt;
+          // 2 Security Officer NPCs step out and walk calmly toward the arguing pair to separate them
+          for (let oi = 0; oi < 2; oi++) {
+            const off = argOfficers[oi];
+            const goalX = argState.scenePos.x + (oi === 0 ? -0.42 : 0.42);
+            const goalZ = argState.scenePos.z + 1.15;
+            const odx = goalX - off.root.position.x;
+            const odz = goalZ - off.root.position.z;
+            const od = Math.hypot(odx, odz);
+            if (od > 0.35) {
+              const yaw = Math.atan2(odx, odz);
+              off.root.rotation.y = dampAngle(off.root.rotation.y, yaw, 7, dt);
+              const step = Math.min(od, 4.6 * dt);
+              off.root.position.x += Math.sin(yaw) * step;
+              off.root.position.z += Math.cos(yaw) * step;
+              const sw = Math.sin(elapsed * 9.5 + oi) * 0.46;
+              off.legL.rotation.x = sw; off.legR.rotation.x = -sw;
+              off.armL.rotation.x = -sw * 0.55; off.armR.rotation.x = sw * 0.55;
+            } else {
+              off.root.rotation.y = dampAngle(off.root.rotation.y, Math.PI, 8, dt);
+              off.legL.rotation.x = 0; off.legR.rotation.x = 0;
+              off.armL.rotation.x = -1.05 + Math.sin(elapsed * 4.5 + oi) * 0.16;
+              off.armR.rotation.x = -1.05 + Math.cos(elapsed * 4.5 + oi) * 0.16;
+            }
+          }
           if (suv.respondTimer <= 0) {
             suv.respondPhase = "ESCORT_GATE";
             suv.respondTarget.copy(SECURITY_OFFICE_WAYPOINT);
@@ -1855,6 +1920,28 @@ export function buildLivingCampus(
           continue;
         } else if (suv.respondPhase === "ESCORT_GATE" || suv.respondPhase === "ESCORT") {
           targetPos = suv.respondTarget;
+          // Both Security Officers walk alongside the escorted fan toward P07 Security Office
+          const ef = fans[argState.pair[0]];
+          for (let oi = 0; oi < 2; oi++) {
+            const off = argOfficers[oi];
+            const goalX = ef.root.position.x + (oi === 0 ? -1.0 : 1.0);
+            const goalZ = ef.root.position.z + (oi === 0 ? 0.2 : -0.2);
+            const odx = goalX - off.root.position.x;
+            const odz = goalZ - off.root.position.z;
+            const od = Math.hypot(odx, odz);
+            if (od > 0.22) {
+              const yaw = Math.atan2(odx, odz);
+              off.root.rotation.y = dampAngle(off.root.rotation.y, yaw, 7, dt);
+              const step = Math.min(od, 2.8 * dt);
+              off.root.position.x += Math.sin(yaw) * step;
+              off.root.position.z += Math.cos(yaw) * step;
+              const sw = Math.sin(elapsed * 6.4 + oi) * 0.4;
+              off.legL.rotation.x = sw; off.legR.rotation.x = -sw;
+              off.armL.rotation.x = -sw * 0.45; off.armR.rotation.x = sw * 0.45;
+            } else {
+              off.legL.rotation.x *= 0.85; off.legR.rotation.x *= 0.85;
+            }
+          }
         } else if (suv.respondPhase === "OFFICE_DROP") {
           suv.speed = THREE.MathUtils.lerp(suv.speed, 0, 1 - Math.exp(-6 * dt));
           suv.respondTimer -= dt;
@@ -1863,7 +1950,8 @@ export function buildLivingCampus(
             suv.respondPhase = "NONE";
             argState.active = false;
             argState.escorting = false;
-            argState.timerUntilNext = 120 + Math.random() * 60;
+            argState.timerUntilNext = 120 + Math.random() * 40;
+            for (const off of argOfficers) off.root.visible = false;
             const escortedFan = fans[argState.pair[0]];
             escortedFan.escorted = false;
             escortedFan.target = pickPointInZone(escortedFan.homeZone);
@@ -1879,8 +1967,16 @@ export function buildLivingCampus(
       }
 
       if (!targetPos) continue;
+      const effSuvZ =
+        !suv.responding &&
+        tBlock.active &&
+        Math.abs(targetPos.z - tBlock.blockedZ) < 3.0 &&
+        Math.abs(suv.root.position.z - tBlock.blockedZ) < 6.0 &&
+        Math.abs(suv.root.position.x - tBlock.x) < 18.0
+          ? tBlock.openZ
+          : targetPos.z;
       const dx = targetPos.x - suv.root.position.x;
-      const dz = targetPos.z - suv.root.position.z;
+      const dz = effSuvZ - suv.root.position.z;
       const dist = Math.hypot(dx, dz);
       const desiredYaw = dist > 0.05 ? Math.atan2(dx, dz) : suv.root.rotation.y;
 
@@ -1922,7 +2018,14 @@ export function buildLivingCampus(
       } else if (dist <= 1.2) {
         if (suv.responding && suv.respondPhase === "TO_SCENE") {
           suv.respondPhase = "CALMING";
-          suv.respondTimer = 4.5;
+          suv.respondTimer = 6.2;
+          // Deploy 2 visible Security Officers beside the parked KTFC SECURITY SUV
+          argOfficers[0].root.position.set(suv.root.position.x - 1.65, 0.04, suv.root.position.z - 2.2);
+          argOfficers[1].root.position.set(suv.root.position.x + 1.65, 0.04, suv.root.position.z - 2.2);
+          for (const off of argOfficers) {
+            off.root.rotation.y = Math.PI;
+            off.root.visible = true;
+          }
         } else if (suv.responding && suv.respondPhase === "ESCORT_GATE") {
           suv.respondPhase = "ESCORT";
           suv.respondTarget.copy(SECURITY_OFFICE_DROP);
@@ -1999,14 +2102,15 @@ export function buildLivingCampus(
           const partner = fans[pIdx];
           const ang = Math.atan2(partner.root.position.x - f.root.position.x, partner.root.position.z - f.root.position.z);
           f.root.rotation.y = dampAngle(f.root.rotation.y, ang, 8, dt);
+          f.root.position.y = 0.04 + Math.max(0, Math.sin(elapsed * 9.5 + i * 1.9)) * 0.05;
           f.legL.rotation.x = 0; f.legR.rotation.x = 0;
-          f.armL.rotation.x = -1.05 + Math.sin(elapsed * 11 + i) * 0.45;
-          f.armR.rotation.x = -0.95 + Math.cos(elapsed * 13 + i) * 0.5;
-          f.armL.rotation.z = 0; f.armR.rotation.z = 0;
+          f.armL.rotation.x = -1.35 + Math.sin(elapsed * 12.5 + i) * 0.55;
+          f.armR.rotation.x = -1.25 + Math.cos(elapsed * 14.5 + i) * 0.58;
+          f.armL.rotation.z = 0.22; f.armR.rotation.z = -0.22;
           alertSprite.visible = true;
           alertSprite.position.set(
             (fans[argState.pair[0]].root.position.x + fans[argState.pair[1]].root.position.x) * 0.5,
-            2.32 + Math.sin(elapsed * 5) * 0.08,
+            2.38 + Math.sin(elapsed * 5.5) * 0.1,
             (fans[argState.pair[0]].root.position.z + fans[argState.pair[1]].root.position.z) * 0.5,
           );
         }
@@ -2209,6 +2313,15 @@ export function buildLivingCampus(
         m.root.rotation.y = m.baseYaw + Math.sin(elapsed * 0.7 + m.phase) * 0.06;
       }
     }
+
+    // Update Main Concourse Road Accidents & Emergency Response (Fire, Ambulance, Police Traffic Officer)
+    emergencies.update(dt, elapsed, {
+      playerPos: playerState,
+      onWorldEvent: playerState?.onWorldEvent,
+      onCrash: playerState?.onCrash,
+      onSiren: playerState?.onSiren,
+      isLow: Boolean(sim.isLow),
+    });
   };
 
   const getPatrolMarkers = () =>

@@ -2,16 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#101b19"><title>KERALA TUSKERS FC | Virtual World</title>
-<meta name="description" content="Explore the KERALA TUSKERS FC master-planned 3D club campus.">
-<meta property="og:title" content="KERALA TUSKERS FC | Virtual World">
-<meta property="og:description" content="Explore the KERALA TUSKERS FC master-planned 3D club campus.">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.json"><link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css">
+<meta name="theme-color" content="#121212"><title>NAMUKKORU CLUB! | Kerala Tuskers FC</title>
+<meta name="description" content="Explore NAMUKKORU CLUB! — the Kerala Tuskers FC master-planned 3D club campus.">
+<meta property="og:title" content="NAMUKKORU CLUB! | Kerala Tuskers FC">
+<meta property="og:description" content="Explore NAMUKKORU CLUB! — the Kerala Tuskers FC master-planned 3D club campus.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.json"><link rel="icon" href="./assets/aistudio/IMG_20261229_204927_088_7e5e7756.jpg" type="image/jpeg"><link rel="stylesheet" href="./style.css">
 <style>#reload-world{border:1px solid #d5b66f;background:#d5b66f;color:#101b19;padding:12px 18px;font-weight:800;letter-spacing:.12em;border-radius:3px}#reload-world[hidden]{display:none}</style></head>
 <body>
 <div id="loading" role="status" aria-live="polite">
-  <div class="loader-mark">KT</div>
-  <div class="loader-brand">KERALA TUSKERS FC</div>
+  <div class="loader-mark logo-ring">
+    <img class="club-logo-img" src="./assets/aistudio/IMG_20261229_204927_088_7e5e7756.jpg" alt="Kerala Tuskers FC Logo" onerror="this.style.display='none';this.nextElementSibling.hidden=false;">
+    <span class="logo-fallback" hidden>KT</span>
+  </div>
+  <div class="loader-brand">NAMUKKORU CLUB!</div>
+  <div class="loader-sub">Kerala Tuskers FC</div>
   <div class="loader-bar"><div class="loader-fill" id="loading-progress-fill"></div></div>
   <span id="loading-message">INITIALIZING CAMPUS · 0%</span>
   <button id="enter-city-btn" class="enter-city-btn" type="button" hidden>ENTER CITY <span>→</span></button>
@@ -19,7 +23,13 @@
 </div>
 
 <header class="hud">
-  <a class="brand" href="./"><span class="brand-mark">KT</span><span><strong>KERALA TUSKERS FC</strong><small>VIRTUAL WORLD</small></span></a>
+  <a class="brand" href="./">
+    <span class="brand-mark logo-ring">
+      <img class="club-logo-img" src="./assets/aistudio/IMG_20261229_204927_088_7e5e7756.jpg" alt="Kerala Tuskers FC Logo" onerror="this.style.display='none';this.nextElementSibling.hidden=false;">
+      <span class="logo-fallback" hidden>KT</span>
+    </span>
+    <span><strong>NAMUKKORU CLUB!</strong><small>Kerala Tuskers FC</small></span>
+  </a>
   <div class="top-actions">
     <button id="hide-hud-btn" type="button" aria-label="Hide HUD for clean screenshots" title="Clean Camera">
       <svg viewBox="0 0 18 18" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 9s2.7-4.8 7.5-4.8S16.5 9 16.5 9s-2.7 4.8-7.5 4.8S1.5 9 1.5 9Z"/><circle cx="9" cy="9" r="2.2"/></svg>
@@ -68,10 +78,10 @@
 
 <main>
   <section class="intro" id="welcome-screen">
-    <p class="eyebrow">A WORLD BUILT TOGETHER</p>
-    <h1>Welcome to the<br><em>Tuskers World.</em></h1>
+    <p class="eyebrow">KERALA TUSKERS FC</p>
+    <h1>Welcome to<br><em>NAMUKKORU CLUB!</em></h1>
     <p class="intro-copy">Explore the master-planned club campus — from the active Stadium Construction Site to the KTFC Mall plot, Academy, Clubhouse &amp; Fan Plaza.</p>
-    <button id="enter-world" class="enter-button">ENTER WORLD <span>→</span></button>
+    <button id="enter-world" class="enter-button">ENTER CITY <span>→</span></button>
   </section>
 
   <div id="world" aria-label="Interactive 3D Kerala Tuskers FC club campus"></div>
@@ -91,16 +101,43 @@
         <button class="emote-chip" type="button" data-emote="wave">WAVE</button>
         <button class="emote-chip" type="button" data-emote="clap">CLAP</button>
         <button class="emote-chip" type="button" data-emote="celebrate">CELEBRATE</button>
+        <button id="emote-close-btn" class="emote-close-btn" type="button" aria-label="Close emotes">×</button>
       </div>
-      <div class="mini-toggles">
-        <button id="run-toggle-btn" class="mini-pill-btn" type="button" aria-pressed="false" title="Toggle Run speed">RUN</button>
-        <button id="auto-walk-btn" class="mini-pill-btn" type="button" aria-pressed="false" title="Toggle Auto-Walk">AUTO</button>
-        <button id="emote-toggle-btn" class="mini-pill-btn" type="button" aria-expanded="false" title="Club Emotes">EMOTE</button>
-      </div>
-      <div class="action-buttons">
-        <button id="sprint-button" class="action-button sprint-button">SPRINT</button>
-        <button id="jump-button" class="action-button jump-button">JUMP</button>
-        <button id="camera-button" class="action-button camera-button" aria-label="Change camera angle">FOLLOW</button>
+      <div class="icon-action-cluster">
+        <button id="run-toggle-btn" class="icon-ctrl-btn" type="button" aria-pressed="false" aria-label="Toggle Run" title="Run">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="15" cy="5" r="2.2"/>
+            <path d="M11 20l2-5-3-2 2.5-4.5 3 2 2.5-1.5"/>
+            <path d="M9 11l-3 1.5"/>
+            <path d="M14.5 14l2.5 4.5"/>
+          </svg>
+        </button>
+        <button id="auto-walk-btn" class="icon-ctrl-btn" type="button" aria-pressed="false" aria-label="Toggle Auto-Walk" title="Auto-Walk">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 17l6-6 6 6"/>
+            <path d="M6 11l6-6 6 6"/>
+          </svg>
+        </button>
+        <button id="emote-toggle-btn" class="icon-ctrl-btn" type="button" aria-expanded="false" aria-label="Club Emotes" title="Emotes">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M8.5 14.5c1.2 1.8 5.8 1.8 7 0"/>
+            <circle cx="9.2" cy="10" r=".9" fill="currentColor" stroke="none"/>
+            <circle cx="14.8" cy="10" r=".9" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+        <button id="camera-button" class="icon-ctrl-btn icon-ctrl-sm" type="button" aria-label="Switch camera view" title="Camera View">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 8h3l2-2h6l2 2h3a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4 8Z"/>
+            <circle cx="12" cy="13.5" r="3.2"/>
+          </svg>
+        </button>
+        <button id="jump-button" class="icon-ctrl-btn icon-ctrl-lg" type="button" aria-label="Jump" title="Jump">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 19V5"/>
+            <path d="M6 11l6-6 6 6"/>
+          </svg>
+        </button>
       </div>
     </div>
   </div>
@@ -148,8 +185,8 @@
       <p><b>Swipe anywhere on screen</b> — Rotate camera &amp; turn character</p>
       <p><b>RUN · AUTO · EMOTE</b> — Speed toggle, hands-free walk &amp; club gestures</p>
       <p><b>Pinch / Scroll</b> — Zoom in and out</p>
-      <p><b>CAM button (or C)</b> — Cycle Follow, Close &amp; Aerial cams</p>
-      <p><b>SPRINT / Shift · JUMP / Space</b> — Run faster and jump</p>
+      <p><b>Camera icon (or C)</b> — Cycle Follow, Near &amp; Aerial cams</p>
+      <p><b>Run icon / Shift · Jump icon / Space</b> — Toggle sprint and jump</p>
       <p class="muted">Progress auto-saves every 5 seconds. Time, Kerala monsoon weather, drainage, lighting, and retractable roof run automatically in real time.</p>
     </div>
 
@@ -167,10 +204,13 @@
       </div>
       <div id="founding-fan-card" class="founding-fan-card">
         <div class="fc-top">
-          <span class="fc-crest">KT</span>
+          <span class="fc-crest logo-ring">
+            <img class="club-logo-img" src="./assets/aistudio/IMG_20261229_204927_088_7e5e7756.jpg" alt="Kerala Tuskers FC Logo" onerror="this.style.display='none';this.nextElementSibling.hidden=false;">
+            <span class="logo-fallback" hidden>KT</span>
+          </span>
           <div class="fc-brand">
-            <strong>KERALA TUSKERS FC</strong>
-            <small>FOUNDING FAN PASS</small>
+            <strong>NAMUKKORU CLUB!</strong>
+            <small>Kerala Tuskers FC · Founding Fan</small>
           </div>
           <span class="fc-jersey" id="fc-display-num">#10</span>
         </div>
@@ -238,7 +278,10 @@
 
 <div id="webgl-fallback" class="webgl-fallback" hidden role="alert">
   <div class="fallback-card">
-    <div class="loader-mark">KT</div>
+    <div class="loader-mark logo-ring">
+      <img class="club-logo-img" src="./assets/aistudio/IMG_20261229_204927_088_7e5e7756.jpg" alt="Kerala Tuskers FC Logo" onerror="this.style.display='none';this.nextElementSibling.hidden=false;">
+      <span class="logo-fallback" hidden>KT</span>
+    </div>
     <p class="eyebrow">DISPLAY INTERRUPTED</p>
     <h2 id="webgl-fallback-title">3D View Paused</h2>
     <p id="webgl-fallback-msg">The graphics context was interrupted on this device. You can switch to Low Graphics for smoother performance or reload the city.</p>

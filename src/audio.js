@@ -20,6 +20,7 @@ export function createWeatherAudio() {
   let initialized = false;
   let nextBirdTime = 0;
   let nextCricketTime = 0;
+  let nextSirenTime = 0;
   const pendingTimers = new Set();
 
   function ensureContext() {
@@ -250,6 +251,49 @@ export function createWeatherAudio() {
         playThunder(strength);
       }, delaySeconds * 1000);
       pendingTimers.add(id);
+    },
+    playCrash(distance = 20) {
+      if (muted || !ensureContext() || !ctx || !noiseBuffer || ctx.state !== "running") return;
+      const atten = Math.max(0.12, Math.min(1, 1 - distance / 130));
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(520, now);
+      filter.frequency.exponentialRampToValueAtTime(110, now + 0.42);
+      filter.Q.value = 0.9;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.32 * atten, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + 0.58);
+    },
+    playSirenPulse(distance = 35) {
+      if (muted || !ctx || ctx.state !== "running") return;
+      const now = ctx.currentTime;
+      if (now < nextSirenTime) return;
+      nextSirenTime = now + 1.15;
+      const atten = Math.max(0, Math.min(1, 1 - distance / 120));
+      if (atten <= 0.05) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(640, now);
+      osc.frequency.linearRampToValueAtTime(920, now + 0.45);
+      osc.frequency.linearRampToValueAtTime(640, now + 0.95);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.032 * atten, now + 0.08);
+      gain.gain.setValueAtTime(0.028 * atten, now + 0.78);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.98);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 1.0);
     },
     dispose() {
       for (const id of pendingTimers) window.clearTimeout(id);

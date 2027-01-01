@@ -267,6 +267,7 @@ export function createLightingAndWeather(
     skyHorizonColor: new THREE.Color("#d9edf8"),
     lightningFlash: 0.0,
     nextLightningTimer: 10 + Math.random() * 14,
+    isLow: false,
   };
 
   // Reusable color anchors (no GC in loop)
@@ -411,6 +412,7 @@ export function createLightingAndWeather(
     hemi.intensity = THREE.MathUtils.lerp(0.74, 1.24, dayFactor) + mobileLift + sim.lightningFlash * 1.5;
 
     const isLow = qualityPreset === "low";
+    sim.isLow = isLow;
     rimLight.intensity = THREE.MathUtils.lerp(0.62, 0.42, dayFactor) * (isLow ? 0.6 : 1.0);
 
     scene.fog.color.copy(_hor);
