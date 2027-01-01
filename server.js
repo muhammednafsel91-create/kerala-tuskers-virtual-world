@@ -20,6 +20,37 @@ app.get("/api/optional-model", (_req, res) => {
   res.json({ characterGlb: found ? found.url : null });
 });
 
+app.get("/api/banners", (_req, res) => {
+  const dir = path.join(__dirname, "public", "assets", "banners");
+  const validExt = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+  const found = [];
+  try {
+    if (fs.existsSync(dir)) {
+      const filesOnDisk = fs.readdirSync(dir).filter((f) => validExt.has(path.extname(f).toLowerCase()));
+      const diskSet = new Set(filesOnDisk);
+      const manifestPath = path.join(dir, "banners.json");
+      if (fs.existsSync(manifestPath)) {
+        const parsed = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+        const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.banners) ? parsed.banners : [];
+        for (const item of list) {
+          const clean = path.basename(String(item || ""));
+          if (diskSet.has(clean)) {
+            found.push(`./assets/banners/${clean}`);
+            diskSet.delete(clean);
+          }
+        }
+      }
+      for (const f of [...diskSet].sort()) {
+        found.push(`./assets/banners/${f}`);
+      }
+    }
+  } catch {
+    // Gracefully return empty list so client uses sleek black & gold fallback slides
+  }
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ banners: found });
+});
+
 const BLOCKED_PREFIXES = ["/node_modules", "/.github", "/.git"];
 const BLOCKED_FILES = new Set([
   "/server.js",

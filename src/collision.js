@@ -183,6 +183,7 @@ export function createCollisionWorld() {
     resolveCircle,
     slideMove,
     blockedAt,
+    getCameraBoxes: () => boxes,
     counts: () => ({
       boxes: boxes.length,
       circles: circles.length,

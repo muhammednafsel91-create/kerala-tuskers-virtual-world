@@ -16,6 +16,9 @@ import { buildRainAndDrainage } from "./rainfx.js";
 import { buildLivingCampus } from "./livingCampus.js";
 import { buildWayfindingSignposts } from "./wayfinding.js";
 import { createCollisionWorld } from "./collision.js";
+import { createBillboardSystem } from "./billboards.js";
+import { buildCampusProps } from "./campusProps.js";
+import { createEndlessSouthAvenue } from "./endlessSouth.js";
 
 function createRng(seed = 5055) {
   let s = seed % 2147483647;
@@ -243,8 +246,8 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     const dxOut = Math.max(KTFC_CONFIG.CAMPUS_MIN_X - x, x - KTFC_CONFIG.CAMPUS_MAX_X, 0);
     const dzOut = Math.max(KTFC_CONFIG.CAMPUS_MIN_Z - z, z - KTFC_CONFIG.CAMPUS_MAX_Z, 0);
     const flatDist = Math.max(dxOut, dzOut);
-    const onHighway = z >= 220 && z <= 740;
-    const hwyBlend = onHighway ? THREE.MathUtils.smoothstep(Math.abs(x), 18, 56) : 1.0;
+    const onHighway = z >= 220 && z <= 1070;
+    const hwyBlend = onHighway ? THREE.MathUtils.smoothstep(Math.abs(x), 58, 115) : 1.0;
     let y = 0;
     if (flatDist > 0) {
       const b = THREE.MathUtils.smoothstep(flatDist, 0, 90) * hwyBlend;
@@ -298,8 +301,8 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     root.add(pad);
   }
 
-  // Endless South Main Highway (z = 250 -> z = 660, 410m straight into fog!)
-  const hwyTex = createRoadTextures(maxAniso, [1, 42], true);
+  // Endless South City Avenue road material (1 tile repeat per 60m recycled chunk)
+  const hwyTex = createRoadTextures(maxAniso, [1, 6], true);
   const hwyMat = new THREE.MeshStandardMaterial({
     map: hwyTex.map, bumpMap: hwyTex.bumpMap, bumpScale: 0.04,
     roughnessMap: hwyTex.roughnessMap, roughness: 0.86,
@@ -307,11 +310,6 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   hwyMat.userData.dryRoughness = 0.86;
   wettableRoadMats.push(hwyMat);
   wettableMats.push(hwyMat);
-  const hwyMesh = new THREE.Mesh(new THREE.PlaneGeometry(16, 410), hwyMat);
-  hwyMesh.rotation.x = -Math.PI / 2;
-  hwyMesh.position.set(0, 0.034, 455);
-  hwyMesh.receiveShadow = true;
-  root.add(hwyMesh);
 
   // P06 North Parking Driveway Apron (x = -122, z ∈ [148..158.2]) & P08 Fast-Exit Apron (x ∈ [8..13.5], z = 185)
   const p06Apron = new THREE.Mesh(new THREE.PlaneGeometry(12, 11.2), plainAsphaltMat);
@@ -364,7 +362,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     if (Math.abs(x + 108) < 12 || Math.abs(x - 104) < 12 || Math.abs(x - 202.5) < 12) continue;
     lampCoords.push([x, -98.0], [x, -224.2]);
   }
-  for (let z = 166; z <= 610; z += 44) {
+  for (let z = 166; z <= 246; z += 40) {
     if (z >= 174 && z <= 198) {
       lampCoords.push([-9.4, z]);
       continue;
@@ -553,31 +551,102 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   root.add(p26Sign);
   collision.addBoxCentered(174, -225.2, 9.0, 0.9, "p26_sign");
 
-  // 10. Main Campus Gate Arch at (0, 0, +232) spanning 16m South Endless Avenue
+  // 10. Grand Matte Black & Gold Entrance Arch at (0, 0, +232) spanning 16m South Entrance Road
   const gateZ = 232;
   const gate = new THREE.Group();
   gate.position.set(0, 0, gateZ);
+
+  const archGlowMat = new THREE.MeshStandardMaterial({
+    color: "#f7dc7e", emissive: new THREE.Color("#d4af37"), emissiveIntensity: 0.25, roughness: 0.24, metalness: 0.5,
+  });
+  signEmissiveMats.push(archGlowMat);
+
   for (const sx of [-10.8, 10.8]) {
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(3.0, 9.2, 3.0), darkMetalMat);
-    pier.position.set(sx, 4.6, 0); pier.castShadow = !isSoftwareGl; gate.add(pier);
-    const band = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.5, 3.2), goldMat);
-    band.position.set(sx, 7.2, 0); gate.add(band);
-    collision.addBoxCentered(sx, gateZ, 3.2, 3.2, "main_gate_pier");
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.75, 3.8), darkMetalMat);
+    plinth.position.set(sx, 0.375, 0); plinth.receiveShadow = true; gate.add(plinth);
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(3.0, 9.6, 3.0), darkMetalMat);
+    pier.position.set(sx, 5.1, 0); pier.castShadow = !isSoftwareGl; gate.add(pier);
+    for (const by of [2.4, 5.2, 7.6, 9.5]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(3.26, 0.34, 3.26), goldMat);
+      band.position.set(sx, by, 0); gate.add(band);
+    }
+    // Illuminated vertical gold accent ribs on South/North pier faces
+    for (const gz of [-1.54, 1.54]) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.18, 8.2, 0.1), archGlowMat);
+      rib.position.set(sx, 5.2, gz); gate.add(rib);
+    }
+    collision.addBoxCentered(sx, gateZ, 3.6, 3.6, "main_gate_pier");
   }
-  const arch = new THREE.Mesh(new THREE.BoxGeometry(24.8, 2.5, 2.6), darkMetalMat);
-  arch.position.set(0, 9.9, 0); arch.castShadow = !isSoftwareGl; gate.add(arch);
-  const gateTex = createSignboardTexture("KERALA TUSKERS FC", "MASTER PLAN v2  ·  640m × 540m", "MAIN GATE", maxAniso);
-  for (const [gz, rot] of [[1.34, 0], [-1.34, Math.PI]]) {
+
+  // Grand spanning steel beam + glowing gold top/bottom accent rails
+  const arch = new THREE.Mesh(new THREE.BoxGeometry(25.6, 3.0, 3.1), darkMetalMat);
+  arch.position.set(0, 10.6, 0); arch.castShadow = !isSoftwareGl; gate.add(arch);
+  const topTrim = new THREE.Mesh(new THREE.BoxGeometry(26.2, 0.32, 3.32), goldMat);
+  topTrim.position.set(0, 12.2, 0); gate.add(topTrim);
+  const botTrim = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.24, 3.28), archGlowMat);
+  botTrim.position.set(0, 9.04, 0); gate.add(botTrim);
+
+  // Subtle curved crown crest pedestal & official circular Kerala Tuskers FC logo medallion
+  const medHousing = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.35, 0.72, 28), darkMetalMat);
+  medHousing.rotation.x = Math.PI / 2;
+  medHousing.position.set(0, 13.7, 0);
+  gate.add(medHousing);
+  const medRim = new THREE.Mesh(new THREE.TorusGeometry(2.38, 0.16, 12, 32), goldMat);
+  medRim.position.set(0, 13.7, 0.36);
+  const medRimBack = medRim.clone();
+  medRimBack.position.z = -0.36;
+  gate.add(medRim, medRimBack);
+
+  const logoFallbackTex = (() => {
+    const lc = document.createElement("canvas");
+    lc.width = 256; lc.height = 256;
+    const lctx = lc.getContext("2d");
+    lctx.fillStyle = "#101010";
+    lctx.beginPath(); lctx.arc(128, 128, 124, 0, Math.PI * 2); lctx.fill();
+    lctx.strokeStyle = "#d4af37"; lctx.lineWidth = 10; lctx.stroke();
+    lctx.textAlign = "center"; lctx.font = "900 88px Georgia, serif"; lctx.fillStyle = "#f4d778";
+    lctx.fillText("KT", 128, 156);
+    const lt = new THREE.CanvasTexture(lc);
+    lt.colorSpace = THREE.SRGBColorSpace;
+    return lt;
+  })();
+  const medLogoMat = new THREE.MeshStandardMaterial({
+    map: logoFallbackTex, emissive: new THREE.Color("#d4af37"), emissiveMap: logoFallbackTex, emissiveIntensity: 0.28, roughness: 0.28,
+  });
+  signEmissiveMats.push(medLogoMat);
+  new THREE.TextureLoader().load(
+    "./assets/aistudio/IMG_20261229_204927_088_7e5e7756.jpg",
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAniso;
+      medLogoMat.map = tex;
+      medLogoMat.emissiveMap = tex;
+      medLogoMat.needsUpdate = true;
+    },
+    undefined,
+    () => {},
+  );
+  const logoDiscGeo = new THREE.CircleGeometry(2.18, 28);
+  const logoFront = new THREE.Mesh(logoDiscGeo, medLogoMat);
+  logoFront.position.set(0, 13.7, 0.39);
+  const logoBack = new THREE.Mesh(logoDiscGeo, medLogoMat);
+  logoBack.position.set(0, 13.7, -0.39);
+  logoBack.rotation.y = Math.PI;
+  gate.add(logoFront, logoBack);
+
+  // Illuminated "WELCOME TO NAMUKKORU CLUB!" arch banner (both South approach & North exit faces!)
+  const gateTex = createSignboardTexture("WELCOME TO NAMUKKORU CLUB!", "KERALA TUSKERS FC  ·  OFFICIAL CAMPUS", "EST. 2026", maxAniso);
+  for (const [gz, rot] of [[1.58, 0], [-1.58, Math.PI]]) {
     const gMat = new THREE.MeshStandardMaterial({
       map: gateTex,
-      emissive: new THREE.Color("#e8cf7a"),
+      emissive: new THREE.Color("#f0d884"),
       emissiveMap: gateTex,
-      emissiveIntensity: 0.14,
-      roughness: 0.35,
+      emissiveIntensity: 0.22,
+      roughness: 0.3,
     });
     signEmissiveMats.push(gMat);
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(19.2, 2.15), gMat);
-    s.position.set(0, 9.9, gz); s.rotation.y = rot; gate.add(s);
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(20.6, 2.55), gMat);
+    s.position.set(0, 10.6, gz); s.rotation.y = rot; gate.add(s);
   }
   root.add(gate);
 
@@ -601,11 +670,7 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     if (!isInsideAnyPlotOrRoad(-326, z, 1.5)) treePositions.push([-326, z]);
     if (!isInsideAnyPlotOrRoad(326, z, 1.5)) treePositions.push([326, z]);
   }
-  // Coconut palms lining the Endless South Main Highway
-  for (let z = 254; z <= 610; z += 26) {
-    palmPositions.push([-14.5 - rng() * 6, z]);
-    palmPositions.push([14.5 + rng() * 6, z + (rng() - 0.5) * 6]);
-  }
+  // Keep static palms inside campus borders (Endless South Avenue chunks own palms for z >= 250)
   // Subtle outer scenic buffer clusters
   let tries = 0;
   while (treePositions.length < 150 && tries < 2500) {
@@ -647,8 +712,10 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   });
   addWindSway(palmCrownMat, 0.12);
 
-  const pTrunkInst = new THREE.InstancedMesh(createPalmTrunkGeo(), palmTrunkMat, palmPositions.length);
-  const pCrownInst = new THREE.InstancedMesh(createPalmCrownGeo(), palmCrownMat, palmPositions.length);
+  const palmTrunkGeoShared = createPalmTrunkGeo();
+  const palmCrownGeoShared = createPalmCrownGeo();
+  const pTrunkInst = new THREE.InstancedMesh(palmTrunkGeoShared, palmTrunkMat, palmPositions.length);
+  const pCrownInst = new THREE.InstancedMesh(palmCrownGeoShared, palmCrownMat, palmPositions.length);
   pTrunkInst.castShadow = !isSoftwareGl;
   pCrownInst.castShadow = !isSoftwareGl;
   pCrownInst.receiveShadow = true;
@@ -705,6 +772,28 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
 
   buildWayfindingSignposts(root, { darkMetalMat, goldMat, isSoftwareGl, maxAniso, collision });
 
+  // 13. Sponsor LED Billboards, Campus Street Props (Arrows/STOP/Speed Bumps/Curbs/Flags/Benches/Planters) & True Endless South Avenue
+  const billboards = createBillboardSystem({ darkMetalMat, goldMat, maxAniso, isSoftwareGl });
+  const campusProps = buildCampusProps(root, {
+    concreteMat, darkMetalMat, goldMat, woodMat, billboards, collision, isSoftwareGl,
+  });
+  const endlessSouth = createEndlessSouthAvenue(root, {
+    hwyMat,
+    grassMat,
+    concreteMat,
+    darkMetalMat,
+    goldMat,
+    woodMat,
+    lampBulbMat,
+    lampPoolMat,
+    palmTrunkMat,
+    palmCrownMat,
+    palmTrunkGeo: palmTrunkGeoShared,
+    palmCrownGeo: palmCrownGeoShared,
+    billboards,
+    isSoftwareGl,
+  });
+
   const blockedAt = (x, z) => collision.blockedAt(x, z, 0.48);
   const resolvePlayerCollision = (x, z, radius = 0.48) => collision.resolveCircle(x, z, radius);
   const slidePlayerMove = (ox, oz, nx, nz, radius = 0.48) => collision.slideMove(ox, oz, nx, nz, radius);
@@ -715,6 +804,9 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     construction.update(dt, elapsed, sim.weather.isRain, sim.drySeconds);
     rainfx.update(dt, elapsed, sim, playerState);
     living.update(dt, elapsed, sim, playerState);
+    billboards.update(dt, sim.lampsOn);
+    campusProps.update(elapsed, sim.gustWind ?? sim.currentWind);
+    endlessSouth.update(playerState?.z ?? 254, sim.lampsOn);
   };
 
   return {
@@ -731,9 +823,12 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     wettableRoadMats,
     roofState: construction.roofState,
     photoWallPos: living.photoWallPos,
+    statsBoardPos: { x: 30, z: 112 },
+    securityOfficePos: { x: -20, z: 175 },
     shelterBounds: living.shelterBounds,
     isPartyActive: living.isPartyActive,
     getPatrolMarkers: living.getPatrolMarkers,
+    getCameraBoxes: collision.getCameraBoxes,
     blockedAt,
     resolvePlayerCollision,
     slidePlayerMove,

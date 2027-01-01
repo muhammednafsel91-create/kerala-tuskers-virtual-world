@@ -21,6 +21,7 @@ export function createWeatherAudio() {
   let nextBirdTime = 0;
   let nextCricketTime = 0;
   let nextSirenTime = 0;
+  let nextStepTime = 0;
   const pendingTimers = new Set();
 
   function ensureContext() {
@@ -294,6 +295,28 @@ export function createWeatherAudio() {
       gain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 1.0);
+    },
+    playFootstep(sprinting = false) {
+      if (muted || !ctx || !noiseBuffer || ctx.state !== "running") return;
+      const now = ctx.currentTime;
+      if (now < nextStepTime) return;
+      nextStepTime = now + (sprinting ? 0.18 : 0.24);
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime((sprinting ? 430 : 320) + Math.random() * 110, now);
+      filter.Q.value = 1.6;
+      const gain = ctx.createGain();
+      const peak = sprinting ? 0.055 : 0.032;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.068);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + 0.075);
     },
     dispose() {
       for (const id of pendingTimers) window.clearTimeout(id);

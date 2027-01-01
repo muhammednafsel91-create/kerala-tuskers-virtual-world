@@ -11,8 +11,8 @@ import { createContactShadowTexture, createJerseyTextures } from "./textures.js"
 export function createPlayer(scene) {
   const player = new THREE.Group();
   player.name = "KTFCPlayer";
-  // Spawn on South Main Avenue looking North between P07 & P08 toward P02 Fan Plaza & P01 Stadium Zone
-  player.position.set(0, 0.04, 166);
+  // Spawn outside/south of the Grand Entrance Arch (z=232), facing North (-Z) straight toward the city gate
+  player.position.set(0, 0.04, 254);
 
   const fallback = new THREE.Group();
   player.add(fallback);
@@ -256,12 +256,33 @@ export function createPlayer(scene) {
     }
   }
 
+  let dustPtr = 0;
+  function emitFootstepDust(px, py, pz, strength = 0.55) {
+    const n = 3;
+    for (let i = 0; i < n; i++) {
+      const p = dusts[dustPtr];
+      dustPtr = (dustPtr + 1) % dustCount;
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.45 + Math.random() * 0.7) * strength;
+      p.life = 0.26 + Math.random() * 0.14;
+      p.maxLife = p.life;
+      p.x = px + Math.cos(ang) * 0.18;
+      p.y = py + 0.06;
+      p.z = pz + Math.sin(ang) * 0.18;
+      p.vx = Math.cos(ang) * spd;
+      p.vy = 0.25 + Math.random() * 0.35;
+      p.vz = Math.sin(ang) * spd;
+    }
+  }
+
   let emoteBlend = 0;
+  let lastStrideSign = 0;
 
   return {
     group: player,
     spawnDustPuff,
-    update(dt, elapsed, moving, sprinting, groundY = 0.04, emote = null, jumpMeta = null) {
+    emitFootstepDust,
+    update(dt, elapsed, moving, sprinting, groundY = 0.04, emote = null, jumpMeta = null, onFootstep = null) {
       if (mixer) mixer.update(dt);
       const freq = sprinting ? 13.0 : 9.4;
       const stride = moving ? Math.sin(elapsed * freq) * (sprinting ? 1.0 : 0.72) : Math.sin(elapsed * 2.0) * 0.025;
@@ -270,6 +291,8 @@ export function createPlayer(scene) {
       const crouchFactor = jumpMeta?.crouchFactor || 0; // 0..1
       const airVy = jumpMeta?.vy || 0;
 
+      // Character faces -Z (away from behind-the-back camera).
+      // Right-hand rule on rotateX: +rx swings hanging arms (0,-L,0) FORWARD toward -Z; -rx tilts UP torso (+Y) FORWARD toward -Z.
       let targetLegLx = stride;
       let targetLegRx = -stride;
       let targetArmLx = -stride * 0.78;
@@ -277,36 +300,47 @@ export function createPlayer(scene) {
       let targetArmLz = 0;
       let targetArmRz = 0;
       let targetTorsoY = moving ? Math.sin(elapsed * freq) * 0.05 : 0;
-      let targetTorsoX = moving && sprinting ? 0.08 : 0;
+      let targetTorsoX = moving && sprinting ? -0.09 : 0;
       let targetTorsoZ = 0;
       let bodyYOffset = 0;
 
+      if (phase === "ground" && moving) {
+        const curSign = stride >= 0 ? 1 : -1;
+        if (lastStrideSign !== 0 && curSign !== lastStrideSign) {
+          if (sprinting) emitFootstepDust(player.position.x, groundY, player.position.z, 0.72);
+          onFootstep?.(sprinting);
+        }
+        lastStrideSign = curSign;
+      } else {
+        lastStrideSign = 0;
+      }
+
       if (phase === "crouch") {
-        // Brief knee-bend anticipation dip before takeoff
+        // Brief knee-bend anticipation dip before takeoff (arms swing slightly BACKWARD, torso leans slightly FORWARD)
         bodyYOffset = -0.14 * crouchFactor;
-        targetLegLx = -0.42 * crouchFactor;
-        targetLegRx = -0.42 * crouchFactor;
-        targetTorsoX = 0.22 * crouchFactor;
-        targetArmLx = 0.48 * crouchFactor;
-        targetArmRx = 0.48 * crouchFactor;
+        targetLegLx = 0.38 * crouchFactor;
+        targetLegRx = 0.38 * crouchFactor;
+        targetTorsoX = -0.22 * crouchFactor;
+        targetArmLx = -0.52 * crouchFactor;
+        targetArmRx = -0.52 * crouchFactor;
       } else if (phase === "air") {
-        // Natural mid-air balance & tuck pose blended with velocity
+        // Natural mid-air balance & tuck pose: arms swing clearly FORWARD & UPWARD (away from camera!)
         const riseT = THREE.MathUtils.clamp((airVy + 4) / 10, 0, 1);
-        targetLegLx = moving ? -0.48 : -0.34 - (1 - riseT) * 0.16;
-        targetLegRx = moving ? 0.42 : 0.28 + riseT * 0.12;
-        targetArmLx = -0.85 - riseT * 0.45;
-        targetArmRx = -0.85 - riseT * 0.45;
-        targetArmLz = 0.48;
-        targetArmRz = -0.48;
-        targetTorsoX = moving ? 0.12 : 0.04;
+        targetLegLx = moving ? 0.48 : 0.36 + (1 - riseT) * 0.14;
+        targetLegRx = moving ? -0.38 : -0.22 - riseT * 0.12;
+        targetArmLx = 1.05 + riseT * 0.72;
+        targetArmRx = 1.05 + riseT * 0.72;
+        targetArmLz = 0.42;
+        targetArmRz = -0.42;
+        targetTorsoX = moving ? -0.14 : -0.06;
       } else if (phase === "land") {
-        // Soft knee-bend absorption on landing recovery
+        // Soft knee-bend absorption on landing recovery (arms forward for balance)
         bodyYOffset = -0.16 * crouchFactor;
-        targetLegLx = -0.46 * crouchFactor + stride * (1 - crouchFactor);
-        targetLegRx = -0.32 * crouchFactor - stride * (1 - crouchFactor);
-        targetTorsoX = 0.24 * crouchFactor;
-        targetArmLx = 0.28 * crouchFactor - stride * 0.45 * (1 - crouchFactor);
-        targetArmRx = 0.28 * crouchFactor + stride * 0.45 * (1 - crouchFactor);
+        targetLegLx = 0.42 * crouchFactor + stride * (1 - crouchFactor);
+        targetLegRx = 0.30 * crouchFactor - stride * (1 - crouchFactor);
+        targetTorsoX = -0.22 * crouchFactor;
+        targetArmLx = 0.38 * crouchFactor - stride * 0.45 * (1 - crouchFactor);
+        targetArmRx = 0.38 * crouchFactor + stride * 0.45 * (1 - crouchFactor);
         targetArmLz = 0.22 * crouchFactor;
         targetArmRz = -0.22 * crouchFactor;
       }
@@ -315,29 +349,29 @@ export function createPlayer(scene) {
       emoteBlend = THREE.MathUtils.lerp(emoteBlend, activeEmote ? 1 : 0, 1 - Math.exp(-12 * dt));
 
       if (activeEmote === "wave") {
-        // High clear right-arm wave visible from third-person camera
-        targetArmRx = -2.62;
+        // High clear right-arm wave FORWARD/UP visible from behind & side
+        targetArmRx = 2.58;
         targetArmRz = -0.42 + Math.sin(elapsed * 11.5) * 0.52;
-        targetArmLx = -0.18;
+        targetArmLx = 0.16;
         targetArmLz = 0.14;
         targetTorsoY = Math.sin(elapsed * 3.0) * 0.1;
         targetTorsoZ = -0.05;
       } else if (activeEmote === "clap") {
-        // Crisp rhythmic two-handed clap right in front of chest
+        // Crisp rhythmic two-handed clap clearly FORWARD in front of chest (away from camera!)
         const clapWave = Math.sin(elapsed * 13.5);
         const clapOpen = Math.abs(clapWave);
-        targetArmLx = -1.42;
-        targetArmRx = -1.42;
-        targetArmLz = -0.58 + clapOpen * 0.44;
-        targetArmRz = 0.58 - clapOpen * 0.44;
-        targetTorsoX = (1 - clapOpen) * 0.08;
+        targetArmLx = 1.42;
+        targetArmRx = 1.42;
+        targetArmLz = 0.58 - clapOpen * 0.44;
+        targetArmRz = -0.58 + clapOpen * 0.44;
+        targetTorsoX = (1 - clapOpen) * -0.08;
         bodyYOffset = (1 - clapOpen) * -0.025;
       } else if (activeEmote === "celebrate") {
-        // Both arms high overhead with energetic cheer bounce
-        targetArmLx = -2.85 + Math.sin(elapsed * 10.0) * 0.22;
-        targetArmRx = -2.85 + Math.cos(elapsed * 10.0) * 0.22;
-        targetArmLz = 0.46;
-        targetArmRz = -0.46;
+        // Both arms high overhead FORWARD/UP with energetic cheer bounce
+        targetArmLx = 2.78 + Math.sin(elapsed * 10.0) * 0.2;
+        targetArmRx = 2.78 + Math.cos(elapsed * 10.0) * 0.2;
+        targetArmLz = 0.44;
+        targetArmRz = -0.44;
         targetTorsoY = Math.sin(elapsed * 5.2) * 0.16;
         bodyYOffset = Math.max(0, Math.sin(elapsed * 8.4)) * 0.18;
       }

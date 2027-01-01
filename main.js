@@ -26,8 +26,8 @@ const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || window
 // -----------------------------------------------------------------------------
 // Auto-Save (localStorage) & Branded Loading Progress Helpers
 // -----------------------------------------------------------------------------
-const SAVE_KEY = "ktfc_city_save_v1";
-const DEFAULT_SPAWN = { x: 0, z: 166, yaw: 0 };
+const SAVE_KEY = "ktfc_city_save_v2";
+const DEFAULT_SPAWN = { x: 0, z: 254, yaw: 0 };
 
 function readSave() {
   try {
@@ -182,7 +182,7 @@ try {
 const campusNav = createCampusNavigation({
   onFastTravel(tx, tz) {
     const clampedX = THREE.MathUtils.clamp(tx, -314, 314);
-    const clampedZ = THREE.MathUtils.clamp(tz, -284, 245);
+    const clampedZ = tz > 246 ? tz : THREE.MathUtils.clamp(tz, -284, 246);
     const safe = campus.resolvePlayerCollision(clampedX, clampedZ, 0.42);
     player.group.position.set(safe.x, 0.04, safe.z);
     jumpVelocity = 0;
@@ -201,21 +201,21 @@ const campusNav = createCampusNavigation({
 // Camera Presets & Third-Person Action-Game Controls
 // -----------------------------------------------------------------------------
 const CAM_PRESETS = [
-  { label: "FOLLOW", zoom: 9.4, pitch: 0.24, lookY: 1.48 },
-  { label: "NEAR", zoom: 5.2, pitch: 0.14, lookY: 1.42 },
-  { label: "AERIAL", zoom: 56.0, pitch: 0.82, lookY: 1.75 },
+  { label: "FOLLOW", zoom: 8.6, pitch: 0.19, lookY: 1.56 },
+  { label: "NEAR", zoom: 4.8, pitch: 0.12, lookY: 1.48 },
+  { label: "AERIAL", zoom: 52.0, pitch: 0.78, lookY: 1.75 },
 ];
 
 let camPresetIdx = 0;
-let camYaw = 0;          // 0 = looking North (-Z) from South (+Z) toward Stadium Construction Zone
-let camPitch = 0.24;     // positive radians = camera above target looking slightly down
-let camZoom = 9.4;
-let targetZoom = 9.4;
-let targetPitch = 0.24;
-let currentLookY = 1.48;
+let camYaw = 0;          // 0 = looking North (-Z) from South (+Z) straight through Entrance Arch
+let camPitch = 0.19;     // natural low over-the-back angle framing arch & sky cleanly
+let camZoom = 8.6;
+let targetZoom = 8.6;
+let targetPitch = 0.19;
+let currentLookY = 1.56;
+let currentFov = 52;
 let manualCameraTouched = false;
 let isPlaying = false;
-let welcomeAngle = 0.62;
 
 // Shortest-angle damped angular interpolation (never spins 360°)
 function dampAngle(current, target, lambda, dt) {
@@ -250,6 +250,29 @@ const emoteToggleBtn = document.querySelector("#emote-toggle-btn");
 const emoteTrayEl = document.querySelector("#emote-tray");
 const emoteCloseBtn = document.querySelector("#emote-close-btn");
 const emoteChips = Array.from(document.querySelectorAll(".emote-chip"));
+const interactBtn = document.querySelector("#interact-btn");
+const interactLabelEl = document.querySelector("#interact-label");
+const infoModal = document.querySelector("#info-card-modal");
+const infoTitleEl = document.querySelector("#info-card-title");
+const infoEyebrowEl = document.querySelector("#info-card-eyebrow");
+const infoBodyEl = document.querySelector("#info-card-body");
+const closeInfoBtn = document.querySelector("#close-info-card");
+
+// Live feed data for P02 Stats Board & P07 Security Log
+let liveClubData = { day: 4, audienceFund: "₹1,45,500", mysterySponsor: "₹100 Cr", squad: "25/25" };
+fetch("./data.json", { cache: "no-store" })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((d) => {
+    if (d && typeof d === "object") liveClubData = { ...liveClubData, ...d };
+  })
+  .catch(() => {});
+const eventLog = [];
+function recordEvent(msg) {
+  const stamp = env ? formatGameTime(env.sim.hour) : "08:30 AM";
+  if (eventLog[0]?.msg === msg) return;
+  eventLog.unshift({ stamp, msg });
+  if (eventLog.length > 6) eventLog.pop();
+}
 
 // Non-blocking top-center Toast Notifications (deduped & auto-fading after ~2.8s)
 let toastHideTimer = 0;
@@ -258,6 +281,7 @@ let lastToastText = "";
 let lastToastAt = 0;
 function showToast(msg, durationMs = 2800) {
   if (!toastBannerEl || !msg) return;
+  recordEvent(msg);
   const now = performance.now();
   if (msg === lastToastText && now - lastToastAt < 6500) return;
   lastToastText = msg;
@@ -274,6 +298,40 @@ function showToast(msg, durationMs = 2800) {
     }, 300);
   }, durationMs);
 }
+
+let activeInteractTarget = null; // "stats" | "security" | null
+function openInfoCard(kind) {
+  if (!infoModal || !infoBodyEl || !infoTitleEl || !infoEyebrowEl) return;
+  if (kind === "stats") {
+    infoEyebrowEl.textContent = "P02 · LIVE STATS BOARD";
+    infoTitleEl.textContent = "NAMUKKORU CLUB!";
+    infoBodyEl.innerHTML = `
+      <div class="info-stat-grid">
+        <div><span>CAMPAIGN DAY</span><strong>Day ${liveClubData.day}</strong></div>
+        <div><span>AUDIENCE FUND</span><strong>${liveClubData.audienceFund}</strong></div>
+        <div><span>MYSTERY SPONSOR</span><strong>${liveClubData.mysterySponsor}</strong></div>
+        <div><span>SQUAD ROSTER</span><strong>${liveClubData.squad}</strong></div>
+      </div>
+      <p class="info-subline">Campus Status: Day ${env.sim.day} · ${formatGameTime(env.sim.hour)} · ${env.sim.weather.name} · Roof: ${campus.roofState?.status || "OPEN"}</p>
+    `;
+  } else {
+    infoEyebrowEl.textContent = "P07 · SECURITY & ALERTS HQ";
+    infoTitleEl.textContent = "Live Campus Dispatch Log";
+    const rows = eventLog.length
+      ? eventLog.map((e) => `<div class="info-log-row"><span class="log-time">${e.stamp}</span><span>${e.msg}</span></div>`).join("")
+      : `<div class="info-log-row"><span class="log-time">LIVE</span><span>All sectors calm — Security patrols active 24×7.</span></div>`;
+    infoBodyEl.innerHTML = `<div class="info-log-list">${rows}</div>`;
+  }
+  infoModal.classList.remove("hidden");
+}
+interactBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (activeInteractTarget) openInfoCard(activeInteractTarget);
+});
+closeInfoBtn?.addEventListener("click", () => infoModal?.classList.add("hidden"));
+infoModal?.addEventListener("click", (e) => {
+  if (e.target === infoModal) infoModal.classList.add("hidden");
+});
 
 // -----------------------------------------------------------------------------
 // Full-Screen Drag-to-Rotate + Two-Finger Pinch-to-Zoom (works anywhere on open canvas)
@@ -466,14 +524,29 @@ for (const chip of emoteChips) {
   });
 }
 
+function captureCanvasSnapshot(filename = "NAMUKKORU-CLUB-snapshot.png") {
+  const wasHidden = document.body.classList.contains("hud-hidden");
+  try {
+    if (!wasHidden) document.body.classList.add("hud-hidden");
+    renderer.render(scene, camera);
+    const dataUrl = renderer.domElement.toDataURL("image/png");
+    const link = document.createElement("a");
+    link.href = dataUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    showToast("Snapshot saved!");
+  } catch {
+    showToast("Snapshot unavailable on this browser");
+  } finally {
+    if (!wasHidden) document.body.classList.remove("hud-hidden");
+  }
+}
+
 cameraBtn?.addEventListener("click", (e) => {
   e.stopPropagation();
-  camPresetIdx = (camPresetIdx + 1) % CAM_PRESETS.length;
-  const preset = CAM_PRESETS[camPresetIdx];
-  targetZoom = preset.zoom;
-  targetPitch = preset.pitch;
-  cameraBtn.setAttribute("title", `Camera: ${preset.label}`);
-  cameraBtn.setAttribute("aria-label", `Switch camera view (${preset.label})`);
+  captureCanvasSnapshot("NAMUKKORU-CLUB-snapshot.png");
 });
 
 audioToggleBtn?.addEventListener("click", (e) => {
@@ -518,7 +591,11 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     jump();
   } else if (k === "c") {
-    cameraBtn?.click();
+    camPresetIdx = (camPresetIdx + 1) % CAM_PRESETS.length;
+    const preset = CAM_PRESETS[camPresetIdx];
+    targetZoom = preset.zoom;
+    targetPitch = preset.pitch;
+    showToast(`Camera: ${preset.label}`, 1600);
   }
   if (e.key.startsWith("Arrow")) e.preventDefault();
   keys.add(k);
@@ -541,7 +618,7 @@ function syncAudioBtnUI(muted) {
 if (savedState) {
   if (Number.isFinite(savedState.x) && Number.isFinite(savedState.z)) {
     const cx = THREE.MathUtils.clamp(savedState.x, -314, 314);
-    const cz = THREE.MathUtils.clamp(savedState.z, -284, 245);
+    const cz = savedState.z > 246 ? savedState.z : THREE.MathUtils.clamp(savedState.z, -284, 246);
     const safe = campus.resolvePlayerCollision(cx, cz, 0.42);
     player.group.position.set(safe.x, 0.04, safe.z);
   }
@@ -676,15 +753,29 @@ function tick() {
     const speed = sprinting ? 21.0 : 10.8;
     const ox = player.group.position.x;
     const oz = player.group.position.z;
-    const nx = THREE.MathUtils.clamp(ox + _move.x * speed * dt, -314, 314);
-    const nz = THREE.MathUtils.clamp(oz + _move.z * speed * dt, -284, 245);
+    let nx = ox + _move.x * speed * dt;
+    let nz = oz + _move.z * speed * dt;
+
+    // Seamless Endless South Avenue corridor beyond z = 248 (zero dead end walking South!)
+    if (nz > 248) {
+      nx = THREE.MathUtils.clamp(nx, -11.4, 11.4);
+      nz = Math.max(-284, nz);
+    } else {
+      nx = THREE.MathUtils.clamp(nx, -314, 314);
+      nz = Math.max(-284, nz);
+    }
 
     // Smooth wall-slide collision resolution
     const resolved = campus.slidePlayerMove
       ? campus.slidePlayerMove(ox, oz, nx, nz, 0.42)
       : campus.resolvePlayerCollision(nx, nz, 0.42);
-    player.group.position.x = THREE.MathUtils.clamp(resolved.x, -314, 314);
-    player.group.position.z = THREE.MathUtils.clamp(resolved.z, -284, 245);
+    if (resolved.z > 248) {
+      player.group.position.x = THREE.MathUtils.clamp(resolved.x, -11.4, 11.4);
+      player.group.position.z = resolved.z;
+    } else {
+      player.group.position.x = THREE.MathUtils.clamp(resolved.x, -314, 314);
+      player.group.position.z = Math.max(-284, resolved.z);
+    }
   }
 
   // Smooth third-person action-game rotation: character faces camera forward smoothly when turning or moving
@@ -737,49 +828,100 @@ function tick() {
     onCrash: (d) => weatherAudio.playCrash(d),
     onSiren: (d) => weatherAudio.playSirenPulse(d),
   });
-  player.update(dt, elapsed, moving, sprinting, 0.04, moving ? null : activeEmote, {
-    phase: jumpPhase,
-    crouchFactor,
-    vy: jumpVelocity,
-  });
+  player.update(
+    dt,
+    elapsed,
+    moving,
+    sprinting,
+    0.04,
+    moving ? null : activeEmote,
+    {
+      phase: jumpPhase,
+      crouchFactor,
+      vy: jumpVelocity,
+    },
+    (isRun) => weatherAudio.playFootstep(isRun),
+  );
 
-  // Camera placement (Welcome orbit -> 5s Intro Flyover -> Normal Follow/Close/Aerial)
+  // Fast zero-GC ray-vs-AABB camera anti-clipping (prevents clipping inside arch piers, walls & signboards)
+  const clampCameraAgainstObstacles = (from, to) => {
+    const boxes = campus.getCameraBoxes?.();
+    if (!boxes || !boxes.length) return;
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    let bestT = 1.0;
+    const pad = 0.55;
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      if (b.label === "p26_pond") continue;
+      const minX = b.minX - pad;
+      const maxX = b.maxX + pad;
+      const minZ = b.minZ - pad;
+      const maxZ = b.maxZ + pad;
+
+      let tMin = 0.0;
+      let tMax = 1.0;
+      if (Math.abs(dx) < 1e-5) {
+        if (from.x < minX || from.x > maxX) continue;
+      } else {
+        const inv = 1 / dx;
+        let t1 = (minX - from.x) * inv;
+        let t2 = (maxX - from.x) * inv;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        tMin = Math.max(tMin, t1);
+        tMax = Math.min(tMax, t2);
+        if (tMin > tMax) continue;
+      }
+      if (Math.abs(dz) < 1e-5) {
+        if (from.z < minZ || from.z > maxZ) continue;
+      } else {
+        const inv = 1 / dz;
+        let t1 = (minZ - from.z) * inv;
+        let t2 = (maxZ - from.z) * inv;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        tMin = Math.max(tMin, t1);
+        tMax = Math.min(tMax, t2);
+        if (tMin > tMax) continue;
+      }
+      if (tMin > 0.02 && tMin < bestT) bestT = tMin;
+    }
+    if (bestT < 1.0) {
+      const safeT = Math.max(0.24, bestT - 0.04);
+      to.x = from.x + dx * safeT;
+      to.z = from.z + dz * safeT;
+    }
+  };
+
+  // Hero Third-Person Over-the-Back Opening Camera -> Smooth Sprint Follow with Anti-Clip & FOV Zoom
   if (!isPlaying) {
-    welcomeAngle += dt * 0.065;
+    const px = player.group.position.x;
+    const pz = player.group.position.z;
     camera.position.set(
-      Math.cos(welcomeAngle) * 175,
-      58 + Math.sin(elapsed * 0.25) * 4.0,
-      25 + Math.sin(welcomeAngle) * 155,
+      px + 0.85 + Math.sin(elapsed * 0.42) * 0.16,
+      2.42 + Math.sin(elapsed * 0.35) * 0.06,
+      pz + 6.9,
     );
-    camera.lookAt(0, 8, 25);
-  } else if (flyoverActive) {
-    flyoverElapsed += dt;
-    const rawT = Math.min(1, flyoverElapsed / FLYOVER_DURATION);
-    const t = rawT * rawT * (3 - 2 * rawT); // smoothstep ease-in-out
-    const inv = 1 - t;
-    const p = CAM_PRESETS[0];
-    _flyLookEnd.set(player.group.position.x, player.group.position.y + p.lookY, player.group.position.z);
-    const hDistEnd = Math.cos(p.pitch) * p.zoom;
-    _flyEndPos.set(
-      _flyLookEnd.x + Math.sin(camYaw) * hDistEnd,
-      Math.max(1.15, _flyLookEnd.y + Math.sin(p.pitch) * p.zoom),
-      _flyLookEnd.z + Math.cos(camYaw) * hDistEnd,
-    );
-    // Smooth quadratic Bezier aerial sweep down to TUSKERS 10
-    camera.position.set(
-      inv * inv * _flyStartPos.x + 2 * inv * t * _flyMidPos.x + t * t * _flyEndPos.x,
-      inv * inv * _flyStartPos.y + 2 * inv * t * _flyMidPos.y + t * t * _flyEndPos.y,
-      inv * inv * _flyStartPos.z + 2 * inv * t * _flyMidPos.z + t * t * _flyEndPos.z,
-    );
-    _lookTarget.lerpVectors(_flyLookStart, _flyLookEnd, t);
-    camera.lookAt(_lookTarget);
-    if (rawT >= 1) finishFlyover();
+    camera.lookAt(px, 4.4, pz - 22.0);
+    if (Math.abs(camera.fov - 54) > 0.05) {
+      camera.fov = THREE.MathUtils.lerp(camera.fov, 54, 1 - Math.exp(-6 * dt));
+      camera.updateProjectionMatrix();
+    }
   } else {
     const preset = CAM_PRESETS[camPresetIdx];
     const smoothK = 1 - Math.exp(-7.5 * dt);
-    camZoom = THREE.MathUtils.lerp(camZoom, targetZoom, smoothK);
+    const dynamicZoomOffset = moving && sprinting ? 1.75 : moving ? 0.45 : -0.45;
+    const desiredZoom = THREE.MathUtils.clamp(targetZoom + (camPresetIdx === 2 ? 0 : dynamicZoomOffset), 3.6, 78);
+    camZoom = THREE.MathUtils.lerp(camZoom, desiredZoom, smoothK);
     camPitch = THREE.MathUtils.lerp(camPitch, targetPitch, smoothK);
     currentLookY = THREE.MathUtils.lerp(currentLookY, preset.lookY, smoothK);
+
+    // Subtle dynamic sprint FOV widening
+    const desiredFov = moving && sprinting ? 60 : moving ? 54 : 52;
+    if (Math.abs(currentFov - desiredFov) > 0.04) {
+      currentFov = THREE.MathUtils.lerp(currentFov, desiredFov, 1 - Math.exp(-5.5 * dt));
+      camera.fov = currentFov;
+      camera.updateProjectionMatrix();
+    }
 
     _lookTarget.set(player.group.position.x, player.group.position.y + currentLookY, player.group.position.z);
 
@@ -789,11 +931,12 @@ function tick() {
       _lookTarget.y + Math.sin(camPitch) * camZoom,
       _lookTarget.z + Math.cos(camYaw) * hDist,
     );
-    // Strict ground-clearance clamp so camera never clips underground
-    _camGoal.y = Math.max(1.15, _camGoal.y);
+    // Strict ground-clearance clamp + AABB anti-clipping
+    _camGoal.y = Math.max(0.95, _camGoal.y);
+    clampCameraAgainstObstacles(_lookTarget, _camGoal);
 
-    camera.position.lerp(_camGoal, 1 - Math.exp(-10.5 * dt));
-    camera.position.y = Math.max(1.15, camera.position.y);
+    camera.position.lerp(_camGoal, 1 - Math.exp(-9.8 * dt));
+    camera.position.y = Math.max(0.95, camera.position.y);
     camera.lookAt(_lookTarget);
   }
 
@@ -837,6 +980,30 @@ function tick() {
         player.group.position.z - campus.photoWallPos.z,
       );
       photoBtn.hidden = !(isPlaying && distWall <= 12.5);
+    }
+
+    // Context INFO / INTERACT button near P02 Live Stats Board or P07 Security Office
+    if (interactBtn && campus.statsBoardPos && campus.securityOfficePos) {
+      const dStats = Math.hypot(
+        player.group.position.x - campus.statsBoardPos.x,
+        player.group.position.z - campus.statsBoardPos.z,
+      );
+      const dSec = Math.hypot(
+        player.group.position.x - campus.securityOfficePos.x,
+        player.group.position.z - campus.securityOfficePos.z,
+      );
+      if (isPlaying && dStats <= 11.5) {
+        activeInteractTarget = "stats";
+        if (interactLabelEl) interactLabelEl.textContent = "STATS";
+        interactBtn.hidden = false;
+      } else if (isPlaying && dSec <= 12.5) {
+        activeInteractTarget = "security";
+        if (interactLabelEl) interactLabelEl.textContent = "SECURITY";
+        interactBtn.hidden = false;
+      } else {
+        activeInteractTarget = null;
+        interactBtn.hidden = true;
+      }
     }
 
     // Automatic world event toast alerts (only once playing so loading stays clean)
@@ -998,20 +1165,7 @@ async function startCitySession() {
     // Ignore audio restrictions
   }
   loadingEl?.classList.add("done");
-
-  // Trigger quick 5-second intro flyover once per session with Skip button
-  let seenFlyover = false;
-  try {
-    seenFlyover = window.sessionStorage.getItem("ktfc_flyover_seen") === "1";
-    window.sessionStorage.setItem("ktfc_flyover_seen", "1");
-  } catch {
-    seenFlyover = false;
-  }
-  if (!seenFlyover) {
-    flyoverActive = true;
-    flyoverElapsed = 0;
-    if (skipFlyoverBtn) skipFlyoverBtn.hidden = false;
-  }
+  finishFlyover();
 
   try {
     if (!getFullscreenElement()) {

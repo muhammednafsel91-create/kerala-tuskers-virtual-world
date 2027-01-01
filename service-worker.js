@@ -1,4 +1,4 @@
-const CACHE_NAME = "tuskers-world-v18";
+const CACHE_NAME = "tuskers-world-v19";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -15,6 +15,9 @@ const APP_SHELL = [
   "./src/environment.js",
   "./src/construction.js",
   "./src/campus.js",
+  "./src/billboards.js",
+  "./src/campusProps.js",
+  "./src/endlessSouth.js",
   "./src/wayfinding.js",
   "./src/navigation.js",
   "./src/player.js",

@@ -89,21 +89,21 @@ export function createSkyDome() {
         sky = mix(sky, uGroundBounce, smoothstep(0.02, -0.18, h));
 
         float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-        float halo = pow(sunAmt, 7.0) * 0.28 * uSunIntensity;
-        float innerHalo = pow(sunAmt, 68.0) * 0.58 * uSunIntensity;
-        float disk = smoothstep(0.9986, 0.9994, sunAmt) * 1.7 * uSunIntensity;
+        float halo = pow(sunAmt, 6.0) * 0.34 * uSunIntensity;
+        float innerHalo = pow(sunAmt, 52.0) * 0.66 * uSunIntensity;
+        float disk = smoothstep(0.9983, 0.9994, sunAmt) * 1.9 * uSunIntensity;
         sky += uSunColor * (halo + innerHalo + disk) * smoothstep(-0.08, 0.08, h);
 
         if (h > 0.02) {
-          vec2 cuv = dir.xz / (h + 0.16) * 1.38;
-          cuv.x += uTime * 0.015;
-          cuv.y += uTime * 0.005;
+          vec2 cuv = dir.xz / (h + 0.18) * 1.24;
+          cuv.x += uTime * 0.011;
+          cuv.y += uTime * 0.004;
           float n = fbm(cuv);
-          float threshold = mix(0.62, 0.26, uCloudOpacity);
-          float cm = smoothstep(threshold, threshold + 0.28, n);
-          float hf = smoothstep(0.02, 0.22, h);
-          float lit = 0.72 + 0.28 * pow(sunAmt, 3.0);
-          sky = mix(sky, uCloudColor * lit, cm * hf * min(1.0, uCloudOpacity + 0.15));
+          float threshold = mix(0.56, 0.24, uCloudOpacity);
+          float cm = smoothstep(threshold, threshold + 0.32, n);
+          float hf = smoothstep(0.02, 0.2, h);
+          float lit = 0.76 + 0.24 * pow(sunAmt, 2.5);
+          sky = mix(sky, uCloudColor * lit, cm * hf * min(1.0, uCloudOpacity + 0.22));
         }
         if (uStarOpacity > 0.01 && h > 0.06) {
           vec2 sg = floor(dir.xz / (h + 0.35) * 120.0);
