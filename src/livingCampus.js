@@ -291,14 +291,19 @@ function createVehicle({
   cabin.castShadow = true;
   root.add(cabin);
 
-  const glassWrap = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, cabH - 0.16, cabL - 0.18), glassMat);
+  const secGlassMat = isSecurity
+    ? new THREE.MeshStandardMaterial({
+        color: "#1c2c38", roughness: 0.12, metalness: 0.55, transparent: true, opacity: 0.42, depthWrite: false,
+      })
+    : glassMat;
+  const glassWrap = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, cabH - 0.16, cabL - 0.18), secGlassMat);
   glassWrap.position.set(0, groundClear + bodyH + cabH / 2 - 0.02, cabZ);
   root.add(glassWrap);
 
-  const ws = new THREE.Mesh(new THREE.BoxGeometry(w - 0.24, cabH - 0.15, 0.08), glassMat);
+  const ws = new THREE.Mesh(new THREE.BoxGeometry(w - 0.24, cabH - 0.15, 0.08), secGlassMat);
   ws.position.set(0, groundClear + bodyH + cabH / 2 - 0.02, cabZ + cabL / 2 - 0.01);
   root.add(ws);
-  const rg = new THREE.Mesh(new THREE.BoxGeometry(w - 0.24, cabH - 0.15, 0.08), glassMat);
+  const rg = new THREE.Mesh(new THREE.BoxGeometry(w - 0.24, cabH - 0.15, 0.08), secGlassMat);
   rg.position.set(0, groundClear + bodyH + cabH / 2 - 0.02, cabZ - cabL / 2 + 0.01);
   root.add(rg);
 
@@ -412,7 +417,74 @@ function createVehicle({
     }
   }
 
-  return { root, bodyMat, wheels, isSecurity, style, halfLen: len / 2, redMatL, blueMatR, redGlowMat, blueGlowMat, beaconLight };
+  let frontDoorL = null;
+  let frontDoorR = null;
+  let rearDoorL = null;
+  let rearDoorR = null;
+  let rearSeatAnchor = null;
+  if (isSecurity) {
+    // Interior cabin seat anchor where arrested suspect sits visibly inside the SUV
+    rearSeatAnchor = new THREE.Group();
+    rearSeatAnchor.position.set(0, groundClear + 0.34, -0.58);
+    root.add(rearSeatAnchor);
+
+    // Subtle interior rear bench silhouette
+    const benchSeat = new THREE.Mesh(
+      new THREE.BoxGeometry(w - 0.56, 0.16, 0.56),
+      new THREE.MeshStandardMaterial({ color: "#22262a", roughness: 0.85 }),
+    );
+    benchSeat.position.set(0, groundClear + 0.24, -0.62);
+    root.add(benchSeat);
+
+    // Hinged front & rear doors (pivot along forward edge so they swing outward cleanly)
+    const makeDoor = (side, hingeZ, doorLen) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * (w / 2 + 0.012), groundClear + bodyH * 0.56, hingeZ);
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.055, bodyH * 0.82, doorLen), bodyMat);
+      panel.position.set(0, 0, -doorLen / 2);
+      pivot.add(panel);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, doorLen - 0.08), goldMat);
+      frame.position.set(0, bodyH * 0.34, -doorLen / 2);
+      pivot.add(frame);
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.18), goldMat);
+      handle.position.set(side * 0.02, 0.08, -doorLen + 0.22);
+      pivot.add(handle);
+      root.add(pivot);
+      return pivot;
+    };
+    frontDoorL = makeDoor(-1, 0.86, 0.96);
+    frontDoorR = makeDoor(1, 0.86, 0.96);
+    rearDoorL = makeDoor(-1, -0.18, 0.98);
+    rearDoorR = makeDoor(1, -0.18, 0.98);
+  }
+
+  return {
+    root,
+    bodyMat,
+    wheels,
+    isSecurity,
+    style,
+    halfLen: len / 2,
+    redMatL,
+    blueMatR,
+    redGlowMat,
+    blueGlowMat,
+    beaconLight,
+    frontDoorL,
+    frontDoorR,
+    rearDoorL,
+    rearDoorR,
+    rearSeatAnchor,
+    lightsOn: isSecurity,
+    targetFrontDoorL: 0,
+    targetFrontDoorR: 0,
+    targetRearDoorL: 0,
+    targetRearDoorR: 0,
+    frontDoorLAngle: 0,
+    frontDoorRAngle: 0,
+    rearDoorLAngle: 0,
+    rearDoorRAngle: 0,
+  };
 }
 
 /**
@@ -1085,16 +1157,50 @@ export function buildLivingCampus(
   const secSignBack = new THREE.Mesh(new THREE.PlaneGeometry(14.6, 2.2), secSignMat);
   secSignBack.position.set(0, 6.0, -5.12); secOffice.add(secSignBack);
 
-  const helpDesk = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.12, 1.0), darkMetalMat);
-  helpDesk.position.set(0, 0.6, -6.1); helpDesk.castShadow = !isSoftwareGl; secOffice.add(helpDesk);
-  const helpTop = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.08, 1.16), goldMat);
-  helpTop.position.set(0, 1.18, -6.1); secOffice.add(helpTop);
+  const helpDesk = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.12, 1.0), darkMetalMat);
+  helpDesk.position.set(-4.8, 0.6, -6.1); helpDesk.castShadow = !isSoftwareGl; secOffice.add(helpDesk);
+  const helpTop = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.08, 1.16), goldMat);
+  helpTop.position.set(-4.8, 1.18, -6.1); secOffice.add(helpTop);
   const helpSignTex = createHelpDeskTexture(maxAniso);
   const helpSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.2, 1.0),
+    new THREE.PlaneGeometry(3.3, 0.9),
     new THREE.MeshStandardMaterial({ map: helpSignTex, emissive: new THREE.Color("#d4af37"), emissiveMap: helpSignTex, emissiveIntensity: 0.25, roughness: 0.35 }),
   );
-  helpSign.position.set(0, 0.62, -6.62); helpSign.rotation.y = Math.PI; secOffice.add(helpSign);
+  helpSign.position.set(-4.8, 0.62, -6.62); helpSign.rotation.y = Math.PI; secOffice.add(helpSign);
+
+  // Warm illuminated station lobby interior backdrop behind double-sliding doors (centered local x=0)
+  const lobbyBackdrop = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.2, 2.55),
+    new THREE.MeshStandardMaterial({
+      color: "#3b3428", emissive: new THREE.Color("#ffcf75"), emissiveIntensity: 0.55, roughness: 0.7,
+    }),
+  );
+  lobbyBackdrop.position.set(0, 1.32, -5.06);
+  lobbyBackdrop.rotation.y = Math.PI;
+  secOffice.add(lobbyBackdrop);
+
+  // Animated double-sliding glass Station Lobby Doors (centered at world x=-26.9, z=185.0)
+  const doorFrameMat = new THREE.MeshStandardMaterial({ color: "#d4af37", roughness: 0.3, metalness: 0.85 });
+  const doorGlassMat = new THREE.MeshStandardMaterial({
+    color: "#2a3e4d", roughness: 0.12, metalness: 0.5, transparent: true, opacity: 0.74,
+  });
+  const doorHeader = new THREE.Mesh(new THREE.BoxGeometry(3.48, 0.18, 0.24), doorFrameMat);
+  doorHeader.position.set(0, 2.66, -5.14);
+  secOffice.add(doorHeader);
+  const p07DoorL = new THREE.Group();
+  p07DoorL.position.set(-0.76, 1.3, -5.16);
+  p07DoorL.add(new THREE.Mesh(new THREE.BoxGeometry(1.48, 2.52, 0.08), doorGlassMat));
+  const dlFrame = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.1, 0.1), doorFrameMat);
+  dlFrame.position.y = 1.24; p07DoorL.add(dlFrame);
+  secOffice.add(p07DoorL);
+  const p07DoorR = new THREE.Group();
+  p07DoorR.position.set(0.76, 1.3, -5.16);
+  p07DoorR.add(new THREE.Mesh(new THREE.BoxGeometry(1.48, 2.52, 0.08), doorGlassMat));
+  const drFrame = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.1, 0.1), doorFrameMat);
+  drFrame.position.y = 1.24; p07DoorR.add(drFrame);
+  secOffice.add(p07DoorR);
+  let p07DoorOpen = 0;
+  let p07DoorTarget = 0;
 
   // Exterior Security Office canopy glow bar + warm night PointLight
   const p07GlowMat = new THREE.MeshStandardMaterial({
@@ -1114,6 +1220,45 @@ export function buildLivingCampus(
   group.add(secOffice);
   wallObstacles.push({ minX: -39.0, maxX: -25.0, minZ: 176.5, maxZ: 193.5 });
   collision?.addBox(-37.2, 176.8, -25.2, 193.2, "p07_security_office");
+
+  // Marked P07 Police SUV Bay directly in front of Station Lobby Door (-17.5, 185.0, facing East +X)
+  const P07_SUV_BAY = { x: -17.5, z: 185.0, yaw: Math.PI / 2 };
+  const P07_DOOR_OUTSIDE = new THREE.Vector3(-25.8, 0.04, 185.0);
+  const P07_LOBBY_INSIDE = new THREE.Vector3(-29.0, 0.04, 185.0);
+  const p07BayMat = new THREE.MeshStandardMaterial({ color: "#262b30", roughness: 0.88 });
+  const p07BayPad = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 3.6), p07BayMat);
+  p07BayPad.rotation.x = -Math.PI / 2;
+  p07BayPad.position.set(P07_SUV_BAY.x, 0.043, P07_SUV_BAY.z);
+  p07BayPad.receiveShadow = true;
+  group.add(p07BayPad);
+  for (const sz of [-1.8, 1.8]) {
+    const bl = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 0.14), goldMat);
+    bl.rotation.x = -Math.PI / 2;
+    bl.position.set(P07_SUV_BAY.x, 0.048, P07_SUV_BAY.z + sz);
+    group.add(bl);
+  }
+  const backStop = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 2.4), goldMat);
+  backStop.position.set(P07_SUV_BAY.x - 3.1, 0.07, P07_SUV_BAY.z);
+  group.add(backStop);
+  // Subtle "POLICE" bay stencil
+  const pBayCanvas = document.createElement("canvas");
+  pBayCanvas.width = 256; pBayCanvas.height = 96;
+  const pCtx = pBayCanvas.getContext("2d");
+  pCtx.fillStyle = "rgba(0,0,0,0)"; pCtx.fillRect(0, 0, 256, 96);
+  pCtx.font = "900 48px Inter, system-ui, sans-serif";
+  pCtx.textAlign = "center";
+  pCtx.fillStyle = "#d4af37";
+  pCtx.fillText("POLICE", 128, 66);
+  const pBayTex = new THREE.CanvasTexture(pBayCanvas);
+  pBayTex.colorSpace = THREE.SRGBColorSpace;
+  const pBayLabel = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.2, 1.1),
+    new THREE.MeshBasicMaterial({ map: pBayTex, transparent: true, depthWrite: false }),
+  );
+  pBayLabel.rotation.x = -Math.PI / 2;
+  pBayLabel.rotation.z = Math.PI / 2;
+  pBayLabel.position.set(P07_SUV_BAY.x + 2.4, 0.052, P07_SUV_BAY.z);
+  group.add(pBayLabel);
 
   // ---------------------------------------------------------------------------
   // 4. P08 Fire & Ambulance Emergency Bay (+32, +185, 38×40m)
@@ -1403,6 +1548,47 @@ export function buildLivingCampus(
     };
   });
 
+  // Dedicated P07 Police Station SUV parked cleanly inside its marked bay with lights OFF when idle
+  const stationPoliceSuv = {
+    ...createVehicle({
+      bodyColor: "#141719",
+      style: "suv",
+      isSecurity: true,
+      securityDecalTex,
+      redGlowTex,
+      blueGlowTex,
+      headlightMat: vehicleHeadlightMat,
+      taillightMat: vehicleTaillightMat,
+      isSoftwareGl,
+    }),
+    speed: 0,
+    mode: "PARKED",
+    flashPhase: 0,
+    responding: false,
+  };
+  stationPoliceSuv.lightsOn = false;
+  stationPoliceSuv.root.position.set(P07_SUV_BAY.x, 0.04, P07_SUV_BAY.z);
+  stationPoliceSuv.root.rotation.y = P07_SUV_BAY.yaw;
+  group.add(stationPoliceSuv.root);
+
+  // Shared ownership lock so Arrest & Accident NEVER steal/conflict over the P07 Police SUV
+  let policeOwner = null; // null | "ARREST" | "ACCIDENT"
+  const isPoliceBusy = () => policeOwner !== null;
+  const claimPolice = (owner) => {
+    policeOwner = owner;
+    stationPoliceSuv.responding = true;
+    stationPoliceSuv.mode = "RESPONDING";
+  };
+  const releasePolice = (owner) => {
+    if (policeOwner === owner) {
+      policeOwner = null;
+      stationPoliceSuv.responding = false;
+      stationPoliceSuv.mode = "PARKED";
+      stationPoliceSuv.lightsOn = false;
+      stationPoliceSuv.speed = 0;
+    }
+  };
+
   // Wet-road tire spray pool
   const sprayCount = 48;
   const sprayGeo = new THREE.SphereGeometry(0.09, 5, 4);
@@ -1512,6 +1698,8 @@ export function buildLivingCampus(
       waitTimer: Math.random() * 2.5,
       arguing: false,
       escorted: false,
+      inPoliceCar: false,
+      insideStation: false,
     };
   });
 
@@ -1523,16 +1711,38 @@ export function buildLivingCampus(
   alertSprite.visible = false;
   group.add(alertSprite);
 
+  // Strict P07 Police SUV Arrest State Machine:
+  // IDLE | DISPATCH_TO_SCENE | OFFICERS_EXIT | APPROACH_FIGHT | ESCORT_TO_SUV | LOAD_SUSPECT |
+  // BOARD_OFFICERS | DRIVE_TO_P07 | PARKED_UNLOAD_OFFICERS | UNLOAD_SUSPECT | ESCORT_INSIDE_STATION | STATION_COOLDOWN
   const argState = {
     active: false,
-    escorting: false,
-    timerUntilNext: 26 + Math.random() * 12, // First scuffle early so clearly observable; ~2-3 min thereafter
+    phase: "IDLE",
+    phaseTimer: 0,
+    doorTimer: 0,
+    timerUntilNext: 24 + Math.random() * 10,
     pair: [0, 2],
-    scenePos: new THREE.Vector3(-4, 0.04, 112),
-    assignedSuv: null,
+    scenePos: new THREE.Vector3(11.5, 0.04, 112),
+    parkPos: new THREE.Vector3(11.5, 0.04, 136.2),
+    rearDoorSide: -1,
+    suspectInCar: false,
+    route: [],
+    routeIdx: 0,
+    officersBoarded: [true, true],
+    toggleSide: false,
   };
 
-  // Two visible Security Officer NPCs who step out of the KTFC SECURITY SUV during Fan Plaza arguments
+  // Helper computing exact world coords beside any door of the P07 Police SUV
+  const getStationSuvDoorWorld = (side = -1, zOff = 0.45, distOut = 1.62) => {
+    const yaw = stationPoliceSuv.root.rotation.y;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    return {
+      x: stationPoliceSuv.root.position.x + fx * zOff + rx * (side * distOut),
+      z: stationPoliceSuv.root.position.z + fz * zOff + rz * (side * distOut),
+    };
+  };
+
+  // Two visible Security Officer NPCs riding INSIDE the P07 Police SUV
   const argOfficers = [
     createNpcMesh({ shirtColor: "#141719", pantsColor: "#111315", skinColor: "#a77452", role: "guard" }),
     createNpcMesh({ shirtColor: "#141719", pantsColor: "#111315", skinColor: "#8f5d3e", role: "guard" }),
@@ -1543,7 +1753,7 @@ export function buildLivingCampus(
     collision?.addDynamicCircle(() => (off.root.visible ? off.root.position : null), 0.42, "sec_officer");
   }
 
-  // Autonomous Main Concourse Road Accidents + Fire Truck, Ambulance & Traffic Control Officer
+  // Autonomous Main Concourse Road Accidents — MANDATORY P07 Police SUV + Fire Truck + Ambulance
   const emergencies = createEmergencyManager({
     group,
     createNpcMesh,
@@ -1552,6 +1762,11 @@ export function buildLivingCampus(
     createAmbulance,
     parkedFireTruck: fireTruck,
     parkedAmbulance: ambulance,
+    policeSuv: stationPoliceSuv,
+    p07Bay: P07_SUV_BAY,
+    isPoliceBusy,
+    onPoliceClaim: claimPolice,
+    onPoliceRelease: releasePolice,
     headlightMat: vehicleHeadlightMat,
     taillightMat: vehicleTaillightMat,
     isSoftwareGl,
@@ -1564,8 +1779,6 @@ export function buildLivingCampus(
     cooldownDays: 2,
     lastLedRedraw: -1,
   };
-  const SECURITY_OFFICE_WAYPOINT = new THREE.Vector3(3.8, 0.04, 174.0);
-  const SECURITY_OFFICE_DROP = new THREE.Vector3(-20.5, 0.04, 173.5);
 
   // ---------------------------------------------------------------------------
   // 10. 3 Multi-Person Media Crews (8 Press/Interviewee NPCs — 1.75m, solid)
@@ -1594,7 +1807,7 @@ export function buildLivingCampus(
   spawnCrewMember({ pos: [-15.2, 0.04, 106.6], facePos: [-17.8, 0.04, 106.2], shirt: "#c25a34", vest: null, skin: skins[0], role: "interviewee" });
   spawnCrewMember({ pos: [-16.6, 0.04, 109.2], facePos: [-16.5, 0.04, 106.4], shirt: "#1a2024", vest: "#d49b24", skin: skins[2], role: "cameraman" });
 
-  const allVehicles = () => [...civCars, ...patrolSuvs];
+  const allVehicles = () => [...civCars, ...patrolSuvs, stationPoliceSuv];
   if (collision) {
     for (const c of civCars) {
       collision.addDynamicCircle(() => (c.root.visible ? c.root.position : null), 2.1, "civ_car");
@@ -1602,6 +1815,7 @@ export function buildLivingCampus(
     for (const s of patrolSuvs) {
       collision.addDynamicCircle(() => s.root.position, 2.35, "security_suv");
     }
+    collision.addDynamicCircle(() => stationPoliceSuv.root.position, 2.35, "p07_police_suv");
   }
 
   // Narrow forward bumper braking cone: fwd ∈ [0.5m, 4.5m] AND |lat| < 1.35m
@@ -1829,146 +2043,65 @@ export function buildLivingCampus(
       }
     }
 
-    // Periodic Harmless Fan Argument Scheduler in visible central P02 Fan Plaza
-    if (!argState.active) {
-      argState.timerUntilNext -= dt;
-      if (argState.timerUntilNext <= 0) {
-        argState.active = true;
-        fans[0].arguing = true;
-        fans[2].arguing = true;
-        argState.scenePos.set(-8 + Math.random() * 16, 0.04, 108 + Math.random() * 10);
-        fans[0].target.set(argState.scenePos.x - 0.95, 0.04, argState.scenePos.z);
-        fans[2].target.set(argState.scenePos.x + 0.95, 0.04, argState.scenePos.z);
-        playerState?.onWorldEvent?.("Security alert near Fan Plaza!");
+    // Animate P07 Station Lobby sliding glass doors smoothly
+    p07DoorOpen = THREE.MathUtils.lerp(p07DoorOpen, p07DoorTarget, 1 - Math.exp(-5.0 * dt));
+    p07DoorL.position.x = -0.76 - p07DoorOpen * 1.15;
+    p07DoorR.position.x = 0.76 + p07DoorOpen * 1.15;
 
-        let best = patrolSuvs[0];
-        let bestD = Infinity;
-        for (const s of patrolSuvs) {
-          const d = s.root.position.distanceTo(argState.scenePos);
-          if (d < bestD) { bestD = d; best = s; }
-        }
-        best.responding = true;
-        best.respondPhase = "TO_SCENE";
-        best.respondTarget.set(argState.scenePos.x, 0.04, 136.2);
-        argState.assignedSuv = best;
+    // Helper animating doors & red/blue lightbars cleanly on any security SUV
+    const updateSuvLightsAndDoors = (suv, dtStep) => {
+      if (suv.frontDoorL) {
+        suv.frontDoorLAngle = THREE.MathUtils.lerp(suv.frontDoorLAngle, suv.targetFrontDoorL || 0, 1 - Math.exp(-8.5 * dtStep));
+        suv.frontDoorL.rotation.y = suv.frontDoorLAngle;
       }
-    }
+      if (suv.frontDoorR) {
+        suv.frontDoorRAngle = THREE.MathUtils.lerp(suv.frontDoorRAngle, suv.targetFrontDoorR || 0, 1 - Math.exp(-8.5 * dtStep));
+        suv.frontDoorR.rotation.y = -suv.frontDoorRAngle;
+      }
+      if (suv.rearDoorL) {
+        suv.rearDoorLAngle = THREE.MathUtils.lerp(suv.rearDoorLAngle, suv.targetRearDoorL || 0, 1 - Math.exp(-8.5 * dtStep));
+        suv.rearDoorL.rotation.y = suv.rearDoorLAngle;
+      }
+      if (suv.rearDoorR) {
+        suv.rearDoorRAngle = THREE.MathUtils.lerp(suv.rearDoorRAngle, suv.targetRearDoorR || 0, 1 - Math.exp(-8.5 * dtStep));
+        suv.rearDoorR.rotation.y = -suv.rearDoorRAngle;
+      }
+      if (suv.lightsOn) {
+        suv.flashPhase += dtStep * (suv.responding ? 15.0 : 6.2);
+        const flashRed = Math.sin(suv.flashPhase) > 0;
+        const hiEm = lowVis ? 6.2 : 3.2;
+        const loEm = 0.22;
+        if (suv.redMatL && suv.blueMatR) {
+          suv.redMatL.emissiveIntensity = flashRed ? hiEm : loEm;
+          suv.blueMatR.emissiveIntensity = flashRed ? loEm : hiEm;
+        }
+        if (suv.redGlowMat) suv.redGlowMat.opacity = flashRed ? (lowVis ? 0.56 : 0.16) : 0.02;
+        if (suv.blueGlowMat) suv.blueGlowMat.opacity = !flashRed ? (lowVis ? 0.56 : 0.16) : 0.02;
+        if (suv.beaconLight) {
+          suv.beaconLight.color.set(flashRed ? "#ff2424" : "#1f75ff");
+          suv.beaconLight.intensity = lowVis ? 7.8 : 1.35;
+        }
+      } else {
+        if (suv.redMatL && suv.blueMatR) {
+          suv.redMatL.emissiveIntensity = 0.05;
+          suv.blueMatR.emissiveIntensity = 0.05;
+        }
+        if (suv.redGlowMat) suv.redGlowMat.opacity = 0;
+        if (suv.blueGlowMat) suv.blueGlowMat.opacity = 0;
+        if (suv.beaconLight) suv.beaconLight.intensity = 0;
+      }
+    };
 
-    // Update 2 KTFC Security Wing Patrol SUVs
+    // Update ambient campus patrol SUVs (strictly background patrol — P07 stationPoliceSuv handles arrests & accidents!)
     for (const suv of patrolSuvs) {
-      suv.flashPhase += dt * (suv.responding ? 15.0 : 6.2);
-      const flashRed = Math.sin(suv.flashPhase) > 0;
-      const hiEm = lowVis ? 6.2 : 2.9;
-      const loEm = 0.25;
-      if (suv.redMatL && suv.blueMatR) {
-        suv.redMatL.emissiveIntensity = flashRed ? hiEm : loEm;
-        suv.blueMatR.emissiveIntensity = flashRed ? loEm : hiEm;
-      }
-      if (suv.redGlowMat) suv.redGlowMat.opacity = flashRed ? (lowVis ? 0.56 : 0.14) : 0.02;
-      if (suv.blueGlowMat) suv.blueGlowMat.opacity = !flashRed ? (lowVis ? 0.56 : 0.14) : 0.02;
-      if (suv.beaconLight) {
-        suv.beaconLight.color.set(flashRed ? "#ff2424" : "#1f75ff");
-        suv.beaconLight.intensity = lowVis ? 7.8 : 1.05;
-      }
-
-      let targetPos = null;
-      if (suv.responding) {
-        if (suv.respondPhase === "TO_SCENE") {
-          targetPos = suv.respondTarget;
-          if (playerState) {
-            const dSuv = Math.hypot(playerState.x - suv.root.position.x, playerState.z - suv.root.position.z);
-            playerState.onSiren?.(dSuv);
-          }
-        } else if (suv.respondPhase === "CALMING") {
-          suv.speed = THREE.MathUtils.lerp(suv.speed, 0, 1 - Math.exp(-6 * dt));
-          suv.respondTimer -= dt;
-          // 2 Security Officer NPCs step out and walk calmly toward the arguing pair to separate them
-          for (let oi = 0; oi < 2; oi++) {
-            const off = argOfficers[oi];
-            const goalX = argState.scenePos.x + (oi === 0 ? -0.42 : 0.42);
-            const goalZ = argState.scenePos.z + 1.15;
-            const odx = goalX - off.root.position.x;
-            const odz = goalZ - off.root.position.z;
-            const od = Math.hypot(odx, odz);
-            if (od > 0.35) {
-              const yaw = Math.atan2(odx, odz);
-              off.root.rotation.y = dampAngle(off.root.rotation.y, yaw, 7, dt);
-              const step = Math.min(od, 4.6 * dt);
-              off.root.position.x += Math.sin(yaw) * step;
-              off.root.position.z += Math.cos(yaw) * step;
-              const sw = Math.sin(elapsed * 9.5 + oi) * 0.46;
-              off.legL.rotation.x = sw; off.legR.rotation.x = -sw;
-              off.armL.rotation.x = -sw * 0.55; off.armR.rotation.x = sw * 0.55;
-            } else {
-              off.root.rotation.y = dampAngle(off.root.rotation.y, Math.PI, 8, dt);
-              off.legL.rotation.x = 0; off.legR.rotation.x = 0;
-              off.armL.rotation.x = -1.05 + Math.sin(elapsed * 4.5 + oi) * 0.16;
-              off.armR.rotation.x = -1.05 + Math.cos(elapsed * 4.5 + oi) * 0.16;
-            }
-          }
-          if (suv.respondTimer <= 0) {
-            suv.respondPhase = "ESCORT_GATE";
-            suv.respondTarget.copy(SECURITY_OFFICE_WAYPOINT);
-            argState.escorting = true;
-            alertSprite.visible = false;
-            fans[argState.pair[0]].arguing = false;
-            fans[argState.pair[0]].escorted = true;
-            fans[argState.pair[0]].target.copy(SECURITY_OFFICE_DROP);
-            fans[argState.pair[1]].arguing = false;
-            fans[argState.pair[1]].target = pickPointInZone(fans[argState.pair[1]].homeZone);
-          }
-          continue;
-        } else if (suv.respondPhase === "ESCORT_GATE" || suv.respondPhase === "ESCORT") {
-          targetPos = suv.respondTarget;
-          // Both Security Officers walk alongside the escorted fan toward P07 Security Office
-          const ef = fans[argState.pair[0]];
-          for (let oi = 0; oi < 2; oi++) {
-            const off = argOfficers[oi];
-            const goalX = ef.root.position.x + (oi === 0 ? -1.0 : 1.0);
-            const goalZ = ef.root.position.z + (oi === 0 ? 0.2 : -0.2);
-            const odx = goalX - off.root.position.x;
-            const odz = goalZ - off.root.position.z;
-            const od = Math.hypot(odx, odz);
-            if (od > 0.22) {
-              const yaw = Math.atan2(odx, odz);
-              off.root.rotation.y = dampAngle(off.root.rotation.y, yaw, 7, dt);
-              const step = Math.min(od, 2.8 * dt);
-              off.root.position.x += Math.sin(yaw) * step;
-              off.root.position.z += Math.cos(yaw) * step;
-              const sw = Math.sin(elapsed * 6.4 + oi) * 0.4;
-              off.legL.rotation.x = sw; off.legR.rotation.x = -sw;
-              off.armL.rotation.x = -sw * 0.45; off.armR.rotation.x = sw * 0.45;
-            } else {
-              off.legL.rotation.x *= 0.85; off.legR.rotation.x *= 0.85;
-            }
-          }
-        } else if (suv.respondPhase === "OFFICE_DROP") {
-          suv.speed = THREE.MathUtils.lerp(suv.speed, 0, 1 - Math.exp(-6 * dt));
-          suv.respondTimer -= dt;
-          if (suv.respondTimer <= 0) {
-            suv.responding = false;
-            suv.respondPhase = "NONE";
-            argState.active = false;
-            argState.escorting = false;
-            argState.timerUntilNext = 120 + Math.random() * 40;
-            for (const off of argOfficers) off.root.visible = false;
-            const escortedFan = fans[argState.pair[0]];
-            escortedFan.escorted = false;
-            escortedFan.target = pickPointInZone(escortedFan.homeZone);
-          }
-          continue;
-        }
-      } else if (suv.pauseTimer > 0) {
+      updateSuvLightsAndDoors(suv, dt);
+      if (suv.pauseTimer > 0) {
         suv.pauseTimer -= dt;
         suv.speed = THREE.MathUtils.lerp(suv.speed, 0, 1 - Math.exp(-6 * dt));
         continue;
-      } else {
-        targetPos = patrolStops[suv.stopIdx].pos;
       }
-
-      if (!targetPos) continue;
+      const targetPos = patrolStops[suv.stopIdx].pos;
       const effSuvZ =
-        !suv.responding &&
         tBlock.active &&
         Math.abs(targetPos.z - tBlock.blockedZ) < 3.0 &&
         Math.abs(suv.root.position.z - tBlock.blockedZ) < 6.0 &&
@@ -1984,31 +2117,21 @@ export function buildLivingCampus(
       if (isOtherVehicleAhead(suv, desiredYaw, 10.2)) braking = true;
       if (isPedestrianBlockingBumper(suv.root.position, desiredYaw, playerState, suv.halfLen)) braking = true;
       for (const f of fans) {
-        if (f.escorted && (suv.respondPhase === "ESCORT_GATE" || suv.respondPhase === "ESCORT")) continue;
+        if (f.inPoliceCar || f.insideStation) continue;
         if (isPedestrianBlockingBumper(suv.root.position, desiredYaw, f.root.position, suv.halfLen)) {
           braking = true;
           break;
         }
       }
-
       const yawErr = Math.abs(angleDiff(suv.root.rotation.y, desiredYaw));
       if (yawErr > 0.35 && dist > 0.6) {
         suv.speed = THREE.MathUtils.lerp(suv.speed, 0, 1 - Math.exp(-7 * dt));
         suv.root.rotation.y = dampAngle(suv.root.rotation.y, desiredYaw, 5.6, dt);
         continue;
       }
-
-      const topSpd =
-        suv.respondPhase === "ESCORT_GATE" || suv.respondPhase === "ESCORT"
-          ? 3.4
-          : suv.responding
-            ? 9.4
-            : nearIntersection(suv.root.position)
-              ? 4.0
-              : 7.4;
+      const topSpd = nearIntersection(suv.root.position) ? 4.0 : 7.4;
       const goalSpd = braking ? 0 : Math.min(topSpd, Math.max(1.6, dist * 1.35));
       suv.speed = THREE.MathUtils.lerp(suv.speed, goalSpd, 1 - Math.exp(-4.8 * dt));
-
       if (dist > 0.35 && suv.speed > 0.04) {
         suv.root.rotation.y = dampAngle(suv.root.rotation.y, desiredYaw, 6.2, dt);
         const step = Math.min(dist, suv.speed * dt);
@@ -2016,26 +2139,416 @@ export function buildLivingCampus(
         suv.root.position.z += Math.cos(suv.root.rotation.y) * step;
         for (const w of suv.wheels) w.rotation.x += step * 2.7;
       } else if (dist <= 1.2) {
-        if (suv.responding && suv.respondPhase === "TO_SCENE") {
-          suv.respondPhase = "CALMING";
-          suv.respondTimer = 6.2;
-          // Deploy 2 visible Security Officers beside the parked KTFC SECURITY SUV
-          argOfficers[0].root.position.set(suv.root.position.x - 1.65, 0.04, suv.root.position.z - 2.2);
-          argOfficers[1].root.position.set(suv.root.position.x + 1.65, 0.04, suv.root.position.z - 2.2);
-          for (const off of argOfficers) {
-            off.root.rotation.y = Math.PI;
-            off.root.visible = true;
-          }
-        } else if (suv.responding && suv.respondPhase === "ESCORT_GATE") {
-          suv.respondPhase = "ESCORT";
-          suv.respondTarget.copy(SECURITY_OFFICE_DROP);
-        } else if (suv.responding && suv.respondPhase === "ESCORT") {
-          suv.respondPhase = "OFFICE_DROP";
-          suv.respondTimer = 4.0;
+        const st = patrolStops[suv.stopIdx];
+        if (st.pause > 0) suv.pauseTimer = st.pause;
+        suv.stopIdx = (suv.stopIdx + 1) % patrolStops.length;
+      }
+    }
+
+    // Update dedicated P07 Police SUV lights & doors every frame (even when parked or driven by emergencies.js!)
+    updateSuvLightsAndDoors(stationPoliceSuv, dt);
+
+    // Helper stepping stationPoliceSuv along a road route (supports reverse parking into P07 bay!)
+    const stepStationSuvRoute = (speed) => {
+      if (argState.routeIdx >= argState.route.length) return true;
+      const wp = argState.route[argState.routeIdx];
+      const dx = wp.x - stationPoliceSuv.root.position.x;
+      const dz = wp.z - stationPoliceSuv.root.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= 0.48) {
+        if (wp.reverse && wp.targetYaw !== undefined) stationPoliceSuv.root.rotation.y = wp.targetYaw;
+        argState.routeIdx++;
+        return argState.routeIdx >= argState.route.length;
+      }
+      const moveYaw = Math.atan2(dx, dz);
+      const bodyYaw = wp.reverse ? (wp.targetYaw ?? Math.atan2(-dx, -dz)) : moveYaw;
+      const yawErr = Math.abs(angleDiff(stationPoliceSuv.root.rotation.y, bodyYaw));
+      if (!wp.reverse && yawErr > 0.32 && dist > 0.8) {
+        stationPoliceSuv.speed = THREE.MathUtils.lerp(stationPoliceSuv.speed, 0, 1 - Math.exp(-7 * dt));
+        stationPoliceSuv.root.rotation.y = dampAngle(stationPoliceSuv.root.rotation.y, bodyYaw, 6.2, dt);
+        return false;
+      }
+      stationPoliceSuv.root.rotation.y = dampAngle(stationPoliceSuv.root.rotation.y, bodyYaw, 6.4, dt);
+      const effSpd = wp.reverse ? Math.min(speed, 3.2) : speed;
+      stationPoliceSuv.speed = effSpd;
+      const step = Math.min(dist, effSpd * dt);
+      stationPoliceSuv.root.position.x += Math.sin(moveYaw) * step;
+      stationPoliceSuv.root.position.z += Math.cos(moveYaw) * step;
+      const dirSign = wp.reverse ? -1 : 1;
+      for (const w of stationPoliceSuv.wheels) w.rotation.x += dirSign * step * 2.7;
+      return false;
+    };
+
+    // Strict P07 Police SUV Fan Plaza Arrest Pipeline
+    if (!argState.active) {
+      argState.timerUntilNext -= dt;
+      if (argState.timerUntilNext <= 0) {
+        if (isPoliceBusy() || emergencies.isActive()) {
+          // Defer cleanly — never conflict with an active accident
+          argState.timerUntilNext = 5.0;
         } else {
-          const st = patrolStops[suv.stopIdx];
-          if (st.pause > 0) suv.pauseTimer = st.pause;
-          suv.stopIdx = (suv.stopIdx + 1) % patrolStops.length;
+          claimPolice("ARREST");
+          argState.active = true;
+          argState.phase = "DISPATCH_TO_SCENE";
+          argState.phaseTimer = 0;
+          argState.suspectInCar = false;
+          argState.toggleSide = !argState.toggleSide;
+          const sx = argState.toggleSide ? 11.5 : -11.5;
+          argState.scenePos.set(sx, 0.04, 114.0);
+          argState.parkPos.set(sx, 0.04, 136.2);
+          // In Three.js (+Y up), local +X (+1) is LEFT of heading (+Z) and faces Plaza (-Z) when heading East (+X)
+          argState.rearDoorSide = sx >= 0 ? 1 : -1;
+
+          fans[argState.pair[0]].arguing = true;
+          fans[argState.pair[0]].inPoliceCar = false;
+          fans[argState.pair[0]].insideStation = false;
+          fans[argState.pair[0]].escorted = false;
+          fans[argState.pair[0]].target.set(sx - 0.9, 0.04, 114.0);
+          fans[argState.pair[1]].arguing = true;
+          fans[argState.pair[1]].target.set(sx + 0.9, 0.04, 114.0);
+
+          // Route from P07 Bay -> South Main Ave -> Main Concourse Curb
+          argState.route = [
+            { x: -3.8, z: P07_SUV_BAY.z, reverse: false },
+            { x: -3.8, z: 136.2, reverse: false },
+            { x: sx, z: 136.2, reverse: false },
+          ];
+          argState.routeIdx = 0;
+          stationPoliceSuv.lightsOn = true;
+          stationPoliceSuv.speed = 0;
+          playerState?.onWorldEvent?.("Security alert near Fan Plaza — Police SUV dispatched from P07");
+          console.log(`[KTFC Police] ARREST dispatched Police SUV from P07 | scene=(${sx},114) | park=(${sx},136.2) | suspectInCar=false`);
+        }
+      }
+    } else if (policeOwner === "ARREST") {
+      const suspect = fans[argState.pair[0]];
+      const otherFan = fans[argState.pair[1]];
+
+      if (argState.phase === "DISPATCH_TO_SCENE") {
+        if (playerState) {
+          const dSuv = Math.hypot(playerState.x - stationPoliceSuv.root.position.x, playerState.z - stationPoliceSuv.root.position.z);
+          playerState.onSiren?.(dSuv);
+        }
+        const arrived = stepStationSuvRoute(10.2);
+        if (arrived) {
+          stationPoliceSuv.speed = 0;
+          argState.phase = "OFFICERS_EXIT";
+          argState.phaseTimer = 0.95;
+          stationPoliceSuv.targetFrontDoorL = 1.05;
+          stationPoliceSuv.targetFrontDoorR = 1.05;
+          for (let oi = 0; oi < 2; oi++) {
+            const side = oi === 0 ? -1 : 1;
+            const door = getStationSuvDoorWorld(side, 0.45, 1.56);
+            argOfficers[oi].root.position.set(door.x, 0.04, door.z);
+            argOfficers[oi].root.rotation.y = Math.atan2(argState.scenePos.x - door.x, argState.scenePos.z - door.z);
+            argOfficers[oi].root.visible = true;
+          }
+          argState.officersBoarded = [false, false];
+          console.log("[KTFC Police] ARREST SUV arrived — 2 officers exiting front doors");
+        }
+      } else if (argState.phase === "OFFICERS_EXIT") {
+        stationPoliceSuv.speed = 0;
+        argState.phaseTimer -= dt;
+        if (argState.phaseTimer <= 0.3) {
+          stationPoliceSuv.targetFrontDoorL = 0;
+          stationPoliceSuv.targetFrontDoorR = 0;
+        }
+        if (argState.phaseTimer <= 0) {
+          argState.phase = "APPROACH_FIGHT";
+          argState.phaseTimer = 4.6;
+        }
+      } else if (argState.phase === "APPROACH_FIGHT") {
+        let allClose = true;
+        for (let oi = 0; oi < 2; oi++) {
+          const off = argOfficers[oi];
+          const gx = argState.scenePos.x + (oi === 0 ? -0.52 : 0.52);
+          const gz = argState.scenePos.z + 1.25;
+          const odx = gx - off.root.position.x;
+          const odz = gz - off.root.position.z;
+          const od = Math.hypot(odx, odz);
+          if (od > 0.35) {
+            allClose = false;
+            const yaw = Math.atan2(odx, odz);
+            off.root.rotation.y = dampAngle(off.root.rotation.y, yaw, 7, dt);
+            const step = Math.min(od, 4.4 * dt);
+            off.root.position.x += Math.sin(yaw) * step;
+            off.root.position.z += Math.cos(yaw) * step;
+            const sw = Math.sin(elapsed * 9.5 + oi) * 0.46;
+            off.legL.rotation.x = sw; off.legR.rotation.x = -sw;
+            off.armL.rotation.x = -sw * 0.55; off.armR.rotation.x = sw * 0.55;
+          } else {
+            off.root.rotation.y = dampAngle(off.root.rotation.y, Math.PI, 8, dt);
+            off.legL.rotation.x = 0; off.legR.rotation.x = 0;
+            off.armL.rotation.x = -1.05 + Math.sin(elapsed * 4.5 + oi) * 0.16;
+            off.armR.rotation.x = -1.05 + Math.cos(elapsed * 4.5 + oi) * 0.16;
+          }
+        }
+        if (allClose) {
+          argState.phaseTimer -= dt;
+          if (argState.phaseTimer <= 0) {
+            alertSprite.visible = false;
+            otherFan.arguing = false;
+            otherFan.target = pickPointInZone(otherFan.homeZone);
+            suspect.arguing = false;
+            suspect.escorted = true;
+            argState.phase = "ESCORT_TO_SUV";
+            console.log("[KTFC Police] Suspect detained — escorting directly to Police SUV rear door");
+          }
+        }
+      } else if (argState.phase === "ESCORT_TO_SUV") {
+        // Both officers escort suspect directly to the Police SUV's rear door facing the plaza
+        const rearDoor = getStationSuvDoorWorld(argState.rearDoorSide, -0.58, 1.65);
+        const sdx = rearDoor.x - suspect.root.position.x;
+        const sdz = rearDoor.z - suspect.root.position.z;
+        const sDist = Math.hypot(sdx, sdz);
+        if (sDist > 0.35) {
+          const syaw = Math.atan2(sdx, sdz);
+          suspect.root.rotation.y = dampAngle(suspect.root.rotation.y, syaw, 7, dt);
+          const step = Math.min(sDist, 2.35 * dt);
+          suspect.root.position.x += Math.sin(syaw) * step;
+          suspect.root.position.z += Math.cos(syaw) * step;
+          const sw = Math.sin(elapsed * 6.4) * 0.4;
+          suspect.legL.rotation.x = sw; suspect.legR.rotation.x = -sw;
+          suspect.armL.rotation.x = 0.28; suspect.armR.rotation.x = 0.28; // Held calmly behind back
+        } else {
+          // Arrived at rear door — swing rear door open so suspect visibly steps inside!
+          if (argState.rearDoorSide < 0) stationPoliceSuv.targetRearDoorL = 1.15;
+          else stationPoliceSuv.targetRearDoorR = 1.15;
+          argState.phase = "LOAD_SUSPECT";
+          argState.phaseTimer = 1.15;
+          console.log("[KTFC Police] Rear door opened — loading suspect INSIDE Police SUV cabin");
+        }
+        // Officers flank suspect all the way to the SUV door
+        for (let oi = 0; oi < 2; oi++) {
+          const off = argOfficers[oi];
+          const gx = suspect.root.position.x + (oi === 0 ? -0.92 : 0.92);
+          const gz = suspect.root.position.z + 0.15;
+          const odx = gx - off.root.position.x;
+          const odz = gz - off.root.position.z;
+          const od = Math.hypot(odx, odz);
+          if (od > 0.24) {
+            const oyaw = Math.atan2(odx, odz);
+            off.root.rotation.y = dampAngle(off.root.rotation.y, oyaw, 7, dt);
+            const step = Math.min(od, 2.8 * dt);
+            off.root.position.x += Math.sin(oyaw) * step;
+            off.root.position.z += Math.cos(oyaw) * step;
+            const sw = Math.sin(elapsed * 6.8 + oi) * 0.4;
+            off.legL.rotation.x = sw; off.legR.rotation.x = -sw;
+            off.armL.rotation.x = -sw * 0.4; off.armR.rotation.x = sw * 0.4;
+          } else {
+            off.legL.rotation.x = 0; off.legR.rotation.x = 0;
+          }
+        }
+      } else if (argState.phase === "LOAD_SUSPECT") {
+        argState.phaseTimer -= dt;
+        // Wait for door to open, step suspect into the cabin, then re-parent onto SUV rearSeatAnchor!
+        if (argState.phaseTimer <= 0.7 && !argState.suspectInCar) {
+          argState.suspectInCar = true;
+          suspect.inPoliceCar = true;
+          suspect.escorted = false;
+          stationPoliceSuv.rearSeatAnchor.add(suspect.root);
+          suspect.root.position.set(0, -0.22, 0);
+          suspect.root.rotation.set(0, 0, 0);
+          suspect.legL.rotation.x = -1.42;
+          suspect.legR.rotation.x = -1.42;
+          suspect.armL.rotation.x = -0.68;
+          suspect.armR.rotation.x = -0.68;
+          suspect.root.visible = true; // Visibly seated INSIDE cabin through tinted glass!
+          console.log("[KTFC Police] suspectInCar=true — suspect seated INSIDE Police SUV rear cabin");
+        }
+        if (argState.phaseTimer <= 0.25) {
+          stationPoliceSuv.targetRearDoorL = 0;
+          stationPoliceSuv.targetRearDoorR = 0;
+        }
+        if (argState.phaseTimer <= 0) {
+          argState.phase = "BOARD_OFFICERS";
+          argState.doorTimer = 0;
+        }
+      } else if (argState.phase === "BOARD_OFFICERS") {
+        let allIn = true;
+        for (let oi = 0; oi < 2; oi++) {
+          if (argState.officersBoarded[oi]) continue;
+          allIn = false;
+          const side = oi === 0 ? -1 : 1;
+          const door = getStationSuvDoorWorld(side, 0.45, 1.54);
+          const off = argOfficers[oi];
+          const dx = door.x - off.root.position.x;
+          const dz = door.z - off.root.position.z;
+          const d = Math.hypot(dx, dz);
+          if (d > 0.34) {
+            const yaw = Math.atan2(dx, dz);
+            off.root.rotation.y = dampAngle(off.root.rotation.y, yaw, 7, dt);
+            const step = Math.min(d, 2.7 * dt);
+            off.root.position.x += Math.sin(yaw) * step;
+            off.root.position.z += Math.cos(yaw) * step;
+            const sw = Math.sin(elapsed * 7.2 + oi) * 0.42;
+            off.legL.rotation.x = sw; off.legR.rotation.x = -sw;
+            off.armL.rotation.x = -sw * 0.4; off.armR.rotation.x = sw * 0.4;
+          } else {
+            if (side < 0) stationPoliceSuv.targetFrontDoorL = 1.05;
+            else stationPoliceSuv.targetFrontDoorR = 1.05;
+            off.root.visible = false;
+            argState.officersBoarded[oi] = true;
+            argState.doorTimer = 0.72;
+          }
+        }
+        if (allIn) {
+          argState.doorTimer -= dt;
+          if (argState.doorTimer <= 0.28) {
+            stationPoliceSuv.targetFrontDoorL = 0;
+            stationPoliceSuv.targetFrontDoorR = 0;
+          }
+          if (argState.doorTimer <= 0) {
+            // ONLY NOW (suspect inside cabin + officers boarded + doors shut) does the SUV drive to P07!
+            argState.route = [
+              { x: 3.8, z: 136.2, reverse: false },
+              { x: 3.8, z: P07_SUV_BAY.z, reverse: false },
+              { x: -10.5, z: P07_SUV_BAY.z, reverse: false },
+              { x: P07_SUV_BAY.x, z: P07_SUV_BAY.z, reverse: true, targetYaw: P07_SUV_BAY.yaw },
+            ];
+            argState.routeIdx = 0;
+            argState.phase = "DRIVE_TO_P07";
+            playerState?.onWorldEvent?.("Suspect inside Police SUV — transporting to P07 Police Station");
+            console.log("[KTFC Police] Driving suspect inside Police SUV back to P07 | suspectInCar=true");
+          }
+        }
+      } else if (argState.phase === "DRIVE_TO_P07") {
+        if (playerState) {
+          const dSuv = Math.hypot(playerState.x - stationPoliceSuv.root.position.x, playerState.z - stationPoliceSuv.root.position.z);
+          playerState.onSiren?.(dSuv);
+        }
+        const parked = stepStationSuvRoute(8.8);
+        if (parked) {
+          // Parked cleanly inside exact P07 bay — turn OFF lights!
+          stationPoliceSuv.root.position.set(P07_SUV_BAY.x, 0.04, P07_SUV_BAY.z);
+          stationPoliceSuv.root.rotation.y = P07_SUV_BAY.yaw;
+          stationPoliceSuv.speed = 0;
+          stationPoliceSuv.lightsOn = false;
+          stationPoliceSuv.targetFrontDoorL = 1.05;
+          stationPoliceSuv.targetFrontDoorR = 1.05;
+          for (let oi = 0; oi < 2; oi++) {
+            const side = oi === 0 ? -1 : 1;
+            const door = getStationSuvDoorWorld(side, 0.45, 1.56);
+            argOfficers[oi].root.position.set(door.x, 0.04, door.z);
+            argOfficers[oi].root.rotation.y = -Math.PI / 2;
+            argOfficers[oi].root.visible = true;
+          }
+          argState.phase = "PARKED_UNLOAD_OFFICERS";
+          argState.phaseTimer = 1.1;
+          console.log("[KTFC Police] Parked at P07 bay | lights=OFF | officers exiting to unload suspect");
+        }
+      } else if (argState.phase === "PARKED_UNLOAD_OFFICERS") {
+        argState.phaseTimer -= dt;
+        if (argState.phaseTimer <= 0.35) {
+          stationPoliceSuv.targetFrontDoorL = 0;
+          stationPoliceSuv.targetFrontDoorR = 0;
+        }
+        // Officers walk along SUV side to rear-left door (-1)
+        const rearDoor = getStationSuvDoorWorld(-1, -0.58, 1.65);
+        for (let oi = 0; oi < 2; oi++) {
+          const off = argOfficers[oi];
+          const gx = rearDoor.x + (oi === 0 ? -0.5 : 0.65);
+          const gz = rearDoor.z + (oi === 0 ? -0.35 : -0.8);
+          const dx = gx - off.root.position.x;
+          const dz = gz - off.root.position.z;
+          const d = Math.hypot(dx, dz);
+          if (d > 0.25) {
+            const yaw = Math.atan2(dx, dz);
+            off.root.rotation.y = dampAngle(off.root.rotation.y, yaw, 7, dt);
+            const step = Math.min(d, 2.5 * dt);
+            off.root.position.x += Math.sin(yaw) * step;
+            off.root.position.z += Math.cos(yaw) * step;
+          }
+        }
+        if (argState.phaseTimer <= 0) {
+          stationPoliceSuv.targetRearDoorL = 1.15;
+          argState.phase = "UNLOAD_SUSPECT";
+          argState.phaseTimer = 1.05;
+        }
+      } else if (argState.phase === "UNLOAD_SUSPECT") {
+        argState.phaseTimer -= dt;
+        if (argState.phaseTimer <= 0.65 && argState.suspectInCar) {
+          // Physically detach suspect from SUV cabin back to street level outside rear door!
+          const rearDoor = getStationSuvDoorWorld(-1, -0.58, 1.68);
+          group.add(suspect.root);
+          suspect.root.position.set(rearDoor.x, 0.04, rearDoor.z);
+          suspect.root.rotation.set(0, -Math.PI / 2, 0);
+          suspect.legL.rotation.x = 0;
+          suspect.legR.rotation.x = 0;
+          suspect.armL.rotation.x = 0.25;
+          suspect.armR.rotation.x = 0.25;
+          suspect.inPoliceCar = false;
+          suspect.escorted = true;
+          argState.suspectInCar = false;
+          // Open P07 Station Lobby sliding glass door!
+          p07DoorTarget = 1.0;
+          console.log("[KTFC Police] suspectInCar=false — suspect unloaded at P07, opening Station Lobby door");
+        }
+        if (argState.phaseTimer <= 0.2) {
+          stationPoliceSuv.targetRearDoorL = 0;
+        }
+        if (argState.phaseTimer <= 0) {
+          argState.phase = "ESCORT_INSIDE_STATION";
+        }
+      } else if (argState.phase === "ESCORT_INSIDE_STATION") {
+        p07DoorTarget = 1.0;
+        // Guide suspect & both officers through the open sliding doorway straight into P07 lobby
+        const goal = suspect.root.position.x > P07_DOOR_OUTSIDE.x + 0.35 ? P07_DOOR_OUTSIDE : P07_LOBBY_INSIDE;
+        const dx = goal.x - suspect.root.position.x;
+        const dz = goal.z - suspect.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.3) {
+          const yaw = Math.atan2(dx, dz);
+          suspect.root.rotation.y = dampAngle(suspect.root.rotation.y, yaw, 7, dt);
+          const step = Math.min(dist, 2.2 * dt);
+          suspect.root.position.x += Math.sin(yaw) * step;
+          suspect.root.position.z += Math.cos(yaw) * step;
+          const sw = Math.sin(elapsed * 6.0) * 0.4;
+          suspect.legL.rotation.x = sw; suspect.legR.rotation.x = -sw;
+        } else {
+          // Fully inside P07 station lobby — close sliding doors cleanly behind them!
+          suspect.root.visible = false;
+          suspect.insideStation = true;
+          suspect.escorted = false;
+          for (const off of argOfficers) off.root.visible = false;
+          p07DoorTarget = 0.0;
+          argState.phase = "STATION_COOLDOWN";
+          argState.phaseTimer = 8.0;
+          playerState?.onWorldEvent?.("Suspect escorted inside P07 Police Station — SUV parked, lights off");
+          console.log("[KTFC Police] ARREST COMPLETE — suspect & officers inside P07 lobby | SUV parked, lights=OFF");
+        }
+        for (let oi = 0; oi < 2; oi++) {
+          const off = argOfficers[oi];
+          const gx = suspect.root.position.x + 0.35;
+          const gz = suspect.root.position.z + (oi === 0 ? -0.95 : 0.95);
+          const odx = gx - off.root.position.x;
+          const odz = gz - off.root.position.z;
+          const od = Math.hypot(odx, odz);
+          if (od > 0.24) {
+            const oyaw = Math.atan2(odx, odz);
+            off.root.rotation.y = dampAngle(off.root.rotation.y, oyaw, 7, dt);
+            const step = Math.min(od, 2.5 * dt);
+            off.root.position.x += Math.sin(oyaw) * step;
+            off.root.position.z += Math.cos(oyaw) * step;
+            const sw = Math.sin(elapsed * 6.4 + oi) * 0.38;
+            off.legL.rotation.x = sw; off.legR.rotation.x = -sw;
+          }
+        }
+      } else if (argState.phase === "STATION_COOLDOWN") {
+        p07DoorTarget = 0.0;
+        argState.phaseTimer -= dt;
+        if (argState.phaseTimer <= 0) {
+          // Release suspect back onto P07 front walkway to resume normal campus life cleanly
+          suspect.root.position.set(P07_DOOR_OUTSIDE.x + 1.4, 0.04, P07_DOOR_OUTSIDE.z + 2.8);
+          suspect.root.visible = true;
+          suspect.insideStation = false;
+          suspect.inPoliceCar = false;
+          suspect.escorted = false;
+          suspect.target = pickPointInZone(suspect.homeZone);
+          argState.active = false;
+          argState.phase = "IDLE";
+          argState.timerUntilNext = 120 + Math.random() * 45;
+          releasePolice("ARREST");
         }
       }
     }
@@ -2117,24 +2630,7 @@ export function buildLivingCampus(
         continue;
       }
 
-      if (f.escorted) {
-        const dx = SECURITY_OFFICE_DROP.x - f.root.position.x;
-        const dz = SECURITY_OFFICE_DROP.z - f.root.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.8) {
-          f.root.rotation.y = dampAngle(f.root.rotation.y, Math.atan2(dx, dz), 6, dt);
-          const step = Math.min(dist, 2.2 * dt);
-          f.root.position.x += Math.sin(f.root.rotation.y) * step;
-          f.root.position.z += Math.cos(f.root.rotation.y) * step;
-          const swing = Math.sin(elapsed * 6.0 + f.phase) * 0.4;
-          f.legL.rotation.x = swing; f.legR.rotation.x = -swing;
-          f.armL.rotation.x = -swing * 0.4; f.armR.rotation.x = swing * 0.4;
-        } else {
-          f.root.rotation.y = dampAngle(f.root.rotation.y, 0, 5, dt);
-          f.legL.rotation.x = 0; f.legR.rotation.x = 0;
-          f.armL.rotation.x = 0; f.armR.rotation.x = 0;
-        }
-        f.armL.rotation.z = 0; f.armR.rotation.z = 0;
+      if (f.inPoliceCar || f.insideStation || f.escorted) {
         continue;
       }
 
@@ -2324,12 +2820,30 @@ export function buildLivingCampus(
     });
   };
 
-  const getPatrolMarkers = () =>
-    patrolSuvs.map((s) => ({
+  const getPatrolMarkers = () => [
+    ...patrolSuvs.map((s) => ({
       x: s.root.position.x,
       z: s.root.position.z,
-      responding: s.responding,
-    }));
+      responding: false,
+    })),
+    {
+      x: stationPoliceSuv.root.position.x,
+      z: stationPoliceSuv.root.position.z,
+      responding: stationPoliceSuv.lightsOn,
+    },
+  ];
+
+  const getPoliceDebugState = () => ({
+    owner: policeOwner,
+    arrestPhase: argState.phase,
+    suspectInCar: argState.suspectInCar,
+    lightsOn: stationPoliceSuv.lightsOn,
+    suvPos: {
+      x: Number(stationPoliceSuv.root.position.x.toFixed(2)),
+      z: Number(stationPoliceSuv.root.position.z.toFixed(2)),
+    },
+    accident: emergencies.getState(),
+  });
 
   return {
     blockedAt,
@@ -2339,6 +2853,7 @@ export function buildLivingCampus(
     signEmissiveMats,
     isPartyActive: () => partyState.active,
     getPatrolMarkers,
+    getPoliceDebugState,
     update,
   };
 }
