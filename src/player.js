@@ -1,12 +1,13 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createContactShadowTexture, createJerseyTextures } from "./textures.js";
+import { createStylizedHuman } from "./geometricStyle.js";
 
 /**
- * Upgraded Kerala Tuskers FC character with sculpted facial features (ears, styled hair,
- * eyebrows, blinking eyes with sclera & pupils, nose, mouth), official matte-black & gold
- * #10 jersey, dark athletic pants, and white sneakers — plus zero-404 auto-loader for
- * `./ktfc_character_casual.glb` if present.
+ * Upgraded Kerala Tuskers FC Stylized Geometric / Clean Mid-Poly character (~1.75m)
+ * with beveled athletic torso, angled shoulders, defined jaw/cranium, blinking eyes,
+ * official matte-black & gold #10 jersey, tapered articulated limbs, and beveled sneakers —
+ * plus zero-404 auto-loader for `./ktfc_character_casual.glb` if present.
  */
 export function createPlayer(scene) {
   const player = new THREE.Group();
@@ -17,129 +18,24 @@ export function createPlayer(scene) {
   const fallback = new THREE.Group();
   player.add(fallback);
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: "#a56c4b", roughness: 0.62, metalness: 0.02 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: "#171412", roughness: 0.85, metalness: 0.05 });
-  const scleraMat = new THREE.MeshStandardMaterial({ color: "#f7f6f2", roughness: 0.25 });
-  const pupilMat = new THREE.MeshStandardMaterial({ color: "#141110", roughness: 0.15 });
-  const lipMat = new THREE.MeshStandardMaterial({ color: "#7a4434", roughness: 0.6 });
-  const blackJerseyMat = new THREE.MeshStandardMaterial({ color: "#141617", roughness: 0.78, metalness: 0.05 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: "#d4af37", roughness: 0.3, metalness: 0.72 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: "#17191b", roughness: 0.82, metalness: 0.04 });
-  const sneakerMat = new THREE.MeshPhysicalMaterial({ color: "#f2f1ed", roughness: 0.34, clearcoat: 0.45 });
+  const stylized = createStylizedHuman({
+    shirtColor: "#141617",
+    pantsColor: "#17191b",
+    skinColor: "#a56c4b",
+    hairColor: "#171412",
+    shoeColor: "#f2f1ed",
+    soleColor: "#d4af37",
+    jerseyTextures: createJerseyTextures(),
+    role: "player",
+    frontSign: -1,
+    seed: 1,
+  });
+  fallback.add(stylized.root);
 
-  const jerseyTex = createJerseyTextures();
-  const frontMat = new THREE.MeshStandardMaterial({ map: jerseyTex.front, roughness: 0.76, metalness: 0.06 });
-  const backMat = new THREE.MeshStandardMaterial({ map: jerseyTex.back, roughness: 0.76, metalness: 0.06 });
-
-  const add = (parent, geo, mat, x, y, z) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    parent.add(m);
-    return m;
-  };
-
-  // Realistic 1.75m athletic proportions: slim torso + rounded shoulders + tapered waist
-  const torso = add(fallback, new THREE.BoxGeometry(0.36, 0.46, 0.20), [
-    blackJerseyMat, blackJerseyMat, blackJerseyMat, blackJerseyMat, backMat, frontMat,
-  ], 0, 1.18, 0);
-  // Smooth rounded shoulder bridge to eliminate boxy silhouette
-  const shoulderBridge = add(fallback, new THREE.CapsuleGeometry(0.088, 0.26, 6, 12), blackJerseyMat, 0, 1.375, 0);
-  shoulderBridge.rotation.z = Math.PI / 2;
-  shoulderBridge.scale.set(1.0, 1.0, 1.08);
-  // Neck & subtle gold collar
-  add(fallback, new THREE.CylinderGeometry(0.056, 0.068, 0.11, 10), skinMat, 0, 1.465, 0);
-  add(fallback, new THREE.TorusGeometry(0.082, 0.018, 8, 16), goldMat, 0, 1.43, 0).rotation.x = Math.PI / 2;
-
-  // Sculpted Head & Face (front faces -Z, crown height ~1.75m!)
-  const head = new THREE.Group();
-  head.position.set(0, 1.62, 0);
-  fallback.add(head);
-
-  // Proportional oval cranium (~0.112m radius x 1.12 = 0.125m -> top of skull = 1.745m)
-  const skull = add(head, new THREE.SphereGeometry(0.114, 20, 16), skinMat, 0, 0, 0);
-  skull.scale.set(0.90, 1.10, 0.98);
-
-  // Ears
-  for (const sx of [-1, 1]) {
-    const ear = add(head, new THREE.SphereGeometry(0.026, 8, 6), skinMat, sx * 0.102, 0.0, 0.006);
-    ear.scale.set(0.52, 1.15, 0.8);
-  }
-
-  // Styled dark hair (top sweep + side/back fade)
-  const hairCap = add(head, new THREE.SphereGeometry(0.119, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat, 0, 0.018, 0.008);
-  hairCap.scale.set(0.96, 1.06, 1.02);
-  hairCap.rotation.x = 0.22;
-  const quiff = add(head, new THREE.SphereGeometry(0.06, 10, 8), hairMat, -0.01, 0.098, -0.056);
-  quiff.scale.set(1.38, 0.62, 1.08);
-  quiff.rotation.x = -0.35;
-
-  // Eyebrows
-  for (const sx of [-1, 1]) {
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.009, 0.012), hairMat);
-    brow.position.set(sx * 0.038, 0.04, -0.104);
-    brow.rotation.z = sx * -0.08;
-    head.add(brow);
-  }
-
-  // Blinking eyes
-  const eyelids = [];
-  for (const sx of [-1, 1]) {
-    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), scleraMat);
-    sclera.position.set(sx * 0.038, 0.016, -0.10);
-    sclera.scale.set(1.05, 0.86, 0.55);
-    head.add(sclera);
-
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.01, 8, 6), pupilMat);
-    pupil.position.set(sx * 0.038, 0.016, -0.108);
-    pupil.scale.set(1, 1, 0.45);
-    head.add(pupil);
-
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.032, 0.012), skinMat);
-    lid.position.set(sx * 0.038, 0.032, -0.108);
-    lid.scale.y = 0.01;
-    head.add(lid);
-    eyelids.push(lid);
-  }
-
-  // Nose & mouth
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.036, 8), skinMat);
-  nose.rotation.x = -Math.PI * 0.48;
-  nose.position.set(0, -0.008, -0.114);
-  head.add(nose);
-
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.008, 0.01), lipMat);
-  mouth.position.set(0, -0.046, -0.104);
-  head.add(mouth);
-
-  // Tapered pelvis / waistband
-  add(fallback, new THREE.CylinderGeometry(0.156, 0.145, 0.14, 14), pantsMat, 0, 0.90, 0);
-
-  // Slim proportional arms (jersey sleeves + gold cuffs + forearms + hands)
-  const arms = [];
-  for (const s of [-1, 1]) {
-    const arm = new THREE.Group();
-    arm.position.set(s * 0.228, 1.375, 0);
-    add(arm, new THREE.CapsuleGeometry(0.05, 0.16, 5, 10), blackJerseyMat, 0, -0.10, 0);
-    add(arm, new THREE.TorusGeometry(0.048, 0.01, 6, 12), goldMat, 0, -0.195, 0).rotation.x = Math.PI / 2;
-    add(arm, new THREE.CapsuleGeometry(0.039, 0.21, 5, 10), skinMat, 0, -0.33, 0);
-    add(arm, new THREE.SphereGeometry(0.043, 8, 7), skinMat, 0, -0.47, 0);
-    fallback.add(arm);
-    arms.push(arm);
-  }
-
-  // Proportional legs (hip y = 0.85 -> sneaker soles flush at y = 0.0!)
-  const legs = [];
-  for (const s of [-1, 1]) {
-    const leg = new THREE.Group();
-    leg.position.set(s * 0.092, 0.85, 0);
-    add(leg, new THREE.CapsuleGeometry(0.068, 0.62, 6, 10), pantsMat, 0, -0.39, 0);
-    add(leg, new THREE.BoxGeometry(0.106, 0.072, 0.23), sneakerMat, 0, -0.80, -0.05);
-    add(leg, new THREE.BoxGeometry(0.11, 0.018, 0.24), goldMat, 0, -0.84, -0.05);
-    fallback.add(leg);
-    legs.push(leg);
-  }
+  const torso = stylized.torso;
+  const eyelids = stylized.eyelids;
+  const arms = [stylized.armL, stylized.armR];
+  const legs = [stylized.legL, stylized.legR];
 
   // Soft radial grounding shadow
   const contactShadow = new THREE.Mesh(

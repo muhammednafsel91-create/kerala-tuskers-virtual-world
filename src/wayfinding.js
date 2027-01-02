@@ -132,12 +132,28 @@ export function buildWayfindingSignposts(
     },
   ];
 
-  const plinthGeo = new THREE.CylinderGeometry(0.28, 0.34, 0.24, 10);
-  const poleGeo = new THREE.CylinderGeometry(0.085, 0.105, 4.15, 10);
-  const finialGeo = new THREE.SphereGeometry(0.145, 10, 8);
-  const collarGeo = new THREE.TorusGeometry(0.105, 0.022, 6, 12);
-  const bladeCoreGeo = new THREE.BoxGeometry(2.15, 0.38, 0.075);
-  const bladeFaceGeo = new THREE.PlaneGeometry(2.11, 0.35);
+  const plinthGeo = new THREE.CylinderGeometry(0.29, 0.38, 0.28, 8);
+  const poleGeo = new THREE.CylinderGeometry(0.085, 0.11, 4.18, 8);
+  const finialGeo = new THREE.OctahedronGeometry(0.165, 0);
+  const collarGeo = new THREE.TorusGeometry(0.11, 0.024, 5, 8);
+
+  // Beveled pointed chevron directional blade silhouette (clean geometric craft!)
+  const bladeShape = new THREE.Shape();
+  bladeShape.moveTo(-1.08, -0.19);
+  bladeShape.lineTo(0.86, -0.19);
+  bladeShape.lineTo(1.12, 0);
+  bladeShape.lineTo(0.86, 0.19);
+  bladeShape.lineTo(-1.08, 0.19);
+  bladeShape.closePath();
+  const bladeCoreGeo = new THREE.ExtrudeGeometry(bladeShape, {
+    depth: 0.068,
+    bevelEnabled: true,
+    bevelThickness: 0.012,
+    bevelSize: 0.01,
+    bevelSegments: 1,
+  });
+  bladeCoreGeo.translate(0, 0, -0.034);
+  const bladeFaceGeo = new THREE.PlaneGeometry(1.94, 0.33);
 
   const bladeCache = new Map();
   const getMat = (text, side) => {
@@ -161,27 +177,28 @@ export function buildWayfindingSignposts(
     post.position.set(p.x, 0, p.z);
 
     const plinth = new THREE.Mesh(plinthGeo, darkMetalMat);
-    plinth.position.y = 0.12;
+    plinth.position.y = 0.14;
     plinth.receiveShadow = true;
     post.add(plinth);
 
     const pole = new THREE.Mesh(poleGeo, darkMetalMat);
-    pole.position.y = 2.18;
+    pole.position.y = 2.22;
     pole.castShadow = !isSoftwareGl;
     post.add(pole);
 
     const baseCollar = new THREE.Mesh(collarGeo, goldMat);
     baseCollar.rotation.x = Math.PI / 2;
-    baseCollar.position.y = 0.28;
+    baseCollar.position.y = 0.30;
     post.add(baseCollar);
 
     const topCollar = new THREE.Mesh(collarGeo, goldMat);
     topCollar.rotation.x = Math.PI / 2;
-    topCollar.position.y = 4.02;
+    topCollar.position.y = 4.04;
     post.add(topCollar);
 
     const finial = new THREE.Mesh(finialGeo, goldMat);
-    finial.position.y = 4.30;
+    finial.position.y = 4.38;
+    finial.rotation.y = Math.PI / 4;
     post.add(finial);
 
     p.blades.forEach((b, idx) => {
@@ -195,17 +212,17 @@ export function buildWayfindingSignposts(
       core.castShadow = !isSoftwareGl;
       pivot.add(core);
 
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(2.19, 0.045, 0.09), goldMat);
-      trim.position.set(1.12, 0.20, 0);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.042, 0.095), goldMat);
+      trim.position.set(1.02, 0.20, 0);
       pivot.add(trim);
 
       // Front face (+Z) points right (+X); back face (-Z) flipped 180° points left on canvas
       const faceF = new THREE.Mesh(bladeFaceGeo, getMat(b.text, "right"));
-      faceF.position.set(1.12, 0, 0.042);
+      faceF.position.set(1.02, 0, 0.048);
       pivot.add(faceF);
 
       const faceB = new THREE.Mesh(bladeFaceGeo, getMat(b.text, "left"));
-      faceB.position.set(1.12, 0, -0.042);
+      faceB.position.set(1.02, 0, -0.048);
       faceB.rotation.y = Math.PI;
       pivot.add(faceB);
 

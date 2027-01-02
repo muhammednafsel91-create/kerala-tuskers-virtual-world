@@ -175,34 +175,46 @@ export function createBillboardSystem({ darkMetalMat, goldMat, maxAniso = 4, isS
     screenMat.needsUpdate = true;
   }
 
-  // Reusable geometries for lightweight composite Matte Black & Gold monopole LED billboards
-  const plinthGeo = new THREE.BoxGeometry(1.8, 0.45, 1.8);
-  const poleGeo = new THREE.CylinderGeometry(0.28, 0.36, 5.2, 10);
-  const neckGeo = new THREE.BoxGeometry(1.6, 0.4, 0.72);
+  // Reusable geometries for lightweight composite Matte Black & Gold stylized geometric monopole LED billboards
+  const plinthGeo = new THREE.CylinderGeometry(1.0, 1.24, 0.52, 8);
+  const collarGeo = new THREE.TorusGeometry(0.98, 0.09, 5, 8);
+  const poleGeo = new THREE.CylinderGeometry(0.26, 0.40, 5.2, 8);
+  const braceGeo = new THREE.BoxGeometry(0.18, 1.85, 0.22);
+  const neckGeo = new THREE.BoxGeometry(1.85, 0.34, 0.72);
   const cabinetGeo = new THREE.BoxGeometry(8.9, 4.1, 0.48);
-  const trimTopGeo = new THREE.BoxGeometry(9.2, 0.18, 0.56);
-  const trimSideGeo = new THREE.BoxGeometry(0.18, 4.35, 0.56);
+  const trimTopGeo = new THREE.BoxGeometry(9.32, 0.22, 0.62);
+  const trimSideGeo = new THREE.BoxGeometry(0.22, 4.42, 0.62);
   const faceGeo = new THREE.PlaneGeometry(8.4, 3.65);
 
   function createBillboardMesh({ scale = 1.0 } = {}) {
     const g = new THREE.Group();
 
     const plinth = new THREE.Mesh(plinthGeo, darkMetalMat);
-    plinth.position.y = 0.225;
+    plinth.position.y = 0.26;
     plinth.receiveShadow = true;
     g.add(plinth);
 
-    const collar = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.12, 1.92), goldMat);
-    collar.position.y = 0.46;
+    const collar = new THREE.Mesh(collarGeo, goldMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.rotation.z = Math.PI / 8;
+    collar.position.y = 0.52;
     g.add(collar);
 
     const pole = new THREE.Mesh(poleGeo, darkMetalMat);
-    pole.position.y = 3.05;
+    pole.position.y = 3.1;
     pole.castShadow = !isSoftwareGl;
     g.add(pole);
 
-    const neck = new THREE.Mesh(neckGeo, goldMat);
-    neck.position.y = 5.5;
+    // Angled steel truss neck braces supporting billboard frame
+    for (const sx of [-1, 1]) {
+      const brace = new THREE.Mesh(braceGeo, goldMat);
+      brace.position.set(sx * 0.96, 4.88, 0);
+      brace.rotation.z = sx * -0.62;
+      g.add(brace);
+    }
+
+    const neck = new THREE.Mesh(neckGeo, darkMetalMat);
+    neck.position.y = 5.42;
     g.add(neck);
 
     const cabinet = new THREE.Mesh(cabinetGeo, darkMetalMat);
@@ -215,9 +227,9 @@ export function createBillboardSystem({ darkMetalMat, goldMat, maxAniso = 4, isS
     const botTrim = new THREE.Mesh(trimTopGeo, goldMat);
     botTrim.position.y = 5.48;
     const leftTrim = new THREE.Mesh(trimSideGeo, goldMat);
-    leftTrim.position.set(-4.52, 7.6, 0);
+    leftTrim.position.set(-4.56, 7.6, 0);
     const rightTrim = new THREE.Mesh(trimSideGeo, goldMat);
-    rightTrim.position.set(4.52, 7.6, 0);
+    rightTrim.position.set(4.56, 7.6, 0);
     g.add(topTrim, botTrim, leftTrim, rightTrim);
 
     // Double-sided backlit LED screens

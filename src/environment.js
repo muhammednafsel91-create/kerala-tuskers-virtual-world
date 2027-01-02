@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { KTFC_CONFIG, WEATHER_STATES } from "./config.js";
+import { createFacetedCloudField } from "./geometricStyle.js";
 
 /**
  * Formats simulation hour (0..24) into "08:30 AM" / "06:15 PM".
@@ -202,6 +203,7 @@ export function createLightingAndWeather(
 ) {
   const skyDome = createSkyDome();
   scene.add(skyDome);
+  const facetedClouds = createFacetedCloudField(scene, { isSoftwareGl });
 
   const hemi = new THREE.HemisphereLight(0xcfe7ff, 0x465d35, 1.1);
   hemi.position.set(0, 120, 0);
@@ -421,7 +423,7 @@ export function createLightingAndWeather(
       sim.currentFogMult *
       (isLow ? 1.32 : 1.0);
     // Auto Bright & Clear Mobile Display: crisp sunlit day & legible moody night (never pitch black!)
-    renderer.toneMappingExposure = THREE.MathUtils.lerp(1.30, 1.18, dayFactor) + (isMobile ? 0.05 : 0.0);
+    renderer.toneMappingExposure = THREE.MathUtils.lerp(1.28, 1.22, dayFactor) + (isMobile ? 0.05 : 0.0);
 
     if (scene.environment && "environmentIntensity" in scene) {
       scene.environmentIntensity = THREE.MathUtils.lerp(0.46, 0.92, dayFactor);
@@ -505,7 +507,8 @@ export function createLightingAndWeather(
       }
     }
 
-    // Update slanted 3D BufferGeometry rain streaks & distance-based ambient audio
+    // Update drifting faceted geometric clouds, slanted rain streaks & ambient audio
+    facetedClouds.update(dt, _cloudCol, sim.currentCloudOpacity, sim.gustWind);
     rain.update(dt, cameraPos, sim.currentRain, sim.gustWind, isLow ? 0.35 : 1.0);
     const distToPlaza = Math.hypot(cameraPos.x - 0, cameraPos.z - 95);
     weatherAudio?.update(sim.currentRain, sim.gustWind, {

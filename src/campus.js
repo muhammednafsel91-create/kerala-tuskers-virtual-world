@@ -19,6 +19,7 @@ import { createCollisionWorld } from "./collision.js";
 import { createBillboardSystem } from "./billboards.js";
 import { buildCampusProps } from "./campusProps.js";
 import { createEndlessSouthAvenue } from "./endlessSouth.js";
+import { createGeometricFountain, getVolumetricHaloTexture } from "./geometricStyle.js";
 
 function createRng(seed = 5055) {
   let s = seed % 2147483647;
@@ -369,23 +370,55 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
     }
     lampCoords.push([-9.4, z], [9.4, z]);
   }
-  const poleGeo = new THREE.CylinderGeometry(0.11, 0.16, 7.2, 7);
+  const poleGeo = new THREE.CylinderGeometry(0.095, 0.16, 7.2, 7);
+  const armGeo = new THREE.BoxGeometry(1.15, 0.11, 0.14);
+  const bulbGeo = new THREE.CylinderGeometry(0.28, 0.42, 0.18, 6);
   const lampPostInst = new THREE.InstancedMesh(poleGeo, darkMetalMat, lampCoords.length);
-  const bulbGeo = new THREE.BoxGeometry(0.82, 0.18, 0.42);
+  const lampArmInst = new THREE.InstancedMesh(armGeo, darkMetalMat, lampCoords.length);
   const lampBulbInst = new THREE.InstancedMesh(bulbGeo, lampBulbMat, lampCoords.length);
   const dummy = new THREE.Object3D();
   lampCoords.forEach(([lx, lz], i) => {
+    const faceDir = lx < 0 ? 1 : -1;
     dummy.position.set(lx, 3.6, lz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
     lampPostInst.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(lx, 7.25, lz); dummy.updateMatrix();
+    // Angled geometric mast arm reaching slightly over road shoulder
+    dummy.position.set(lx + faceDir * 0.45, 7.18, lz); dummy.rotation.set(0, 0, faceDir * 0.16); dummy.updateMatrix();
+    lampArmInst.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(lx + faceDir * 0.92, 7.22, lz); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
     lampBulbInst.setMatrixAt(i, dummy.matrix);
     collision.addCircle(lx, lz, 0.3, "lamp_post");
   });
   lampPostInst.instanceMatrix.needsUpdate = true;
+  lampArmInst.instanceMatrix.needsUpdate = true;
   lampBulbInst.instanceMatrix.needsUpdate = true;
   lampPostInst.computeBoundingSphere();
+  lampArmInst.computeBoundingSphere();
   lampBulbInst.computeBoundingSphere();
-  root.add(lampPostInst, lampBulbInst);
+  root.add(lampPostInst, lampArmInst, lampBulbInst);
+
+  // Soft additive volumetric halo cards around streetlamp heads (toggled smoothly with lampsOn)
+  const haloTex = getVolumetricHaloTexture();
+  const lampHaloMat = new THREE.MeshBasicMaterial({
+    map: haloTex,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+  const haloPlaneGeo = new THREE.PlaneGeometry(3.8, 3.8);
+  const lampHaloInst = new THREE.InstancedMesh(haloPlaneGeo, lampHaloMat, lampCoords.length * 2);
+  lampCoords.forEach(([lx, lz], i) => {
+    const faceDir = lx < 0 ? 1 : -1;
+    dummy.position.set(lx + faceDir * 0.92, 7.05, lz);
+    dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+    lampHaloInst.setMatrixAt(i * 2, dummy.matrix);
+    dummy.rotation.set(0, Math.PI / 2, 0); dummy.updateMatrix();
+    lampHaloInst.setMatrixAt(i * 2 + 1, dummy.matrix);
+  });
+  lampHaloInst.instanceMatrix.needsUpdate = true;
+  lampHaloInst.computeBoundingSphere();
+  root.add(lampHaloInst);
 
   // Subtle radial-gradient LED ground light pools under every streetlight (zero PointLight cost on mobile!)
   const poolCanvas = document.createElement("canvas");
@@ -424,7 +457,9 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
 
   // Reusable slim gold perimeter border + corner bollards + grounded signboard helper
   const plotBorderMat = new THREE.MeshStandardMaterial({ color: "#d4af37", roughness: 0.42, metalness: 0.56 });
-  const bollGeo = new THREE.CylinderGeometry(0.22, 0.26, 1.35, 8);
+  const bollGeo = new THREE.CylinderGeometry(0.19, 0.27, 1.32, 6);
+  const bollCapGeo = new THREE.OctahedronGeometry(0.18, 0);
+  const bollRingGeo = new THREE.TorusGeometry(0.22, 0.032, 5, 6);
   const addPlotBorder = (z) => {
     const n = new THREE.Mesh(new THREE.BoxGeometry(z.w, 0.22, 0.26), plotBorderMat); n.position.set(z.cx, 0.11, z.cz - z.d / 2);
     const s = n.clone(); s.position.z = z.cz + z.d / 2;
@@ -435,7 +470,9 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
       [z.cx - z.w / 2, z.cz - z.d / 2], [z.cx + z.w / 2, z.cz - z.d / 2],
       [z.cx - z.w / 2, z.cz + z.d / 2], [z.cx + z.w / 2, z.cz + z.d / 2],
     ]) {
-      const b = new THREE.Mesh(bollGeo, goldMat); b.position.set(bx, 0.68, bz); b.castShadow = !isSoftwareGl; root.add(b);
+      const b = new THREE.Mesh(bollGeo, darkMetalMat); b.position.set(bx, 0.66, bz); b.castShadow = !isSoftwareGl; root.add(b);
+      const ring = new THREE.Mesh(bollRingGeo, goldMat); ring.rotation.x = Math.PI / 2; ring.position.set(bx, 1.12, bz); root.add(ring);
+      const cap = new THREE.Mesh(bollCapGeo, goldMat); cap.position.set(bx, 1.44, bz); root.add(cap);
     }
   };
 
@@ -470,6 +507,10 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   p02Plane.receiveShadow = true;
   root.add(p02Plane);
   addPlotBorder(p02);
+
+  // Stylized Multi-Tier Geometric Fountain centerpiece in P02 Fan Plaza (clear of stage, crowd, scuffles & shelter!)
+  const fountain = createGeometricFountain(root, { x: 0, z: 106.5, concreteMat, darkMetalMat, goldMat, isSoftwareGl });
+  collision.addCircle(0, 106.5, 4.45, "p02_fountain");
 
   // 6. P06: Walled Car Parking Lot asphalt pad (-122, +190, 115 x 65m)
   const p06 = byId.P06;
@@ -562,20 +603,29 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   signEmissiveMats.push(archGlowMat);
 
   for (const sx of [-10.8, 10.8]) {
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.75, 3.8), darkMetalMat);
-    plinth.position.set(sx, 0.375, 0); plinth.receiveShadow = true; gate.add(plinth);
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(3.0, 9.6, 3.0), darkMetalMat);
-    pier.position.set(sx, 5.1, 0); pier.castShadow = !isSoftwareGl; gate.add(pier);
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.75, 0.85, 8), darkMetalMat);
+    plinth.position.set(sx, 0.425, 0); plinth.receiveShadow = true; gate.add(plinth);
+    const plinthCap = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.14, 5, 8), goldMat);
+    plinthCap.rotation.x = Math.PI / 2; plinthCap.rotation.z = Math.PI / 8; plinthCap.position.set(sx, 0.88, 0); gate.add(plinthCap);
+    // Tapered beveled pier core
+    const pier = new THREE.Mesh(new THREE.CylinderGeometry(1.52, 1.88, 9.6, 8), darkMetalMat);
+    pier.position.set(sx, 5.15, 0); pier.castShadow = !isSoftwareGl; gate.add(pier);
     for (const by of [2.4, 5.2, 7.6, 9.5]) {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(3.26, 0.34, 3.26), goldMat);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(1.94 - by * 0.025, 1.98 - by * 0.025, 0.3, 8), goldMat);
       band.position.set(sx, by, 0); gate.add(band);
     }
-    // Illuminated vertical gold accent ribs on South/North pier faces
-    for (const gz of [-1.54, 1.54]) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.18, 8.2, 0.1), archGlowMat);
+    // Angled steel truss X-braces flanking North/South faces of each pier
+    for (const gz of [-1.72, 1.72]) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.18, 8.2, 0.12), archGlowMat);
       rib.position.set(sx, 5.2, gz); gate.add(rib);
+      for (const tilt of [-0.46, 0.46]) {
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.8, 0.1), goldMat);
+        brace.position.set(sx, 3.8, gz * 1.03);
+        brace.rotation.z = tilt;
+        gate.add(brace);
+      }
     }
-    collision.addBoxCentered(sx, gateZ, 3.6, 3.6, "main_gate_pier");
+    collision.addBoxCentered(sx, gateZ, 3.8, 3.8, "main_gate_pier");
   }
 
   // Grand spanning steel beam + glowing gold top/bottom accent rails
@@ -633,6 +683,10 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   logoBack.position.set(0, 13.7, -0.39);
   logoBack.rotation.y = Math.PI;
   gate.add(logoFront, logoBack);
+  // Subtle additive volumetric glow halo behind circular crest medallion at night
+  const archHalo = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 8.2), lampHaloMat);
+  archHalo.position.set(0, 13.7, 0.0);
+  gate.add(archHalo);
 
   // Illuminated "WELCOME TO NAMUKKORU CLUB!" arch banner (both South approach & North exit faces!)
   const gateTex = createSignboardTexture("WELCOME TO NAMUKKORU CLUB!", "KERALA TUSKERS FC  ·  OFFICIAL CAMPUS", "EST. 2026", maxAniso);
@@ -770,6 +824,79 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   lCanopyInst.computeBoundingSphere();
   root.add(lTrunkInst, lCanopyInst);
 
+  // 12b. Stylized Faceted Distant Kerala Hills (terraced low-poly ridges strictly outside borders & South corridor)
+  const hillMat = new THREE.MeshStandardMaterial({ color: "#4e734c", roughness: 0.96, flatShading: true });
+  const hillCapMat = new THREE.MeshStandardMaterial({ color: "#3d6140", roughness: 0.95, flatShading: true });
+  const hillGeo = new THREE.CylinderGeometry(1, 2.2, 1, 7);
+  const hillDefs = [
+    [-380, -340, 56, 32], [-220, -370, 68, 42], [-60, -385, 74, 48], [110, -375, 66, 38], [290, -355, 62, 34],
+    [-420, -140, 52, 28], [-440, 60, 60, 32], [-410, 260, 58, 30],
+    [420, -120, 54, 28], [435, 85, 62, 34], [415, 250, 58, 28],
+    [-260, 380, 62, 30], [260, 380, 62, 30], [-190, 490, 54, 26], [190, 490, 54, 26],
+  ];
+  for (let i = 0; i < hillDefs.length; i++) {
+    const [hx, hz, hr, hh] = hillDefs[i];
+    const hMesh = new THREE.Mesh(hillGeo, i % 2 === 0 ? hillMat : hillCapMat);
+    hMesh.scale.set(hr, hh, hr * 0.85);
+    hMesh.position.set(hx, hh * 0.42, hz);
+    hMesh.rotation.y = i * 0.7;
+    root.add(hMesh);
+  }
+
+  // 12c. Instanced Faceted Geometric Rocks/Boulders & Low-Poly Bushes along perimeter buffer & P26 pond rim
+  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+  const rockMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.92, metalness: 0.04, flatShading: true });
+  const rockPositions = [];
+  let rTries = 0;
+  while (rockPositions.length < (isSoftwareGl ? 64 : 112) && rTries < 1800) {
+    rTries++;
+    const x = (rng() - 0.5) * 700;
+    const z = -295 + rng() * 590;
+    if (x > -296 && x < 296 && z > -272 && z < 236) continue;
+    if (isInsideAnyPlotOrRoad(x, z, 6)) continue;
+    rockPositions.push([x, z, 0.55 + rng() * 1.15]);
+  }
+  const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, rockPositions.length);
+  const rockTints = [new THREE.Color("#7f6a5c"), new THREE.Color("#8d796a"), new THREE.Color("#6b6e6a"), new THREE.Color("#946246")];
+  rockPositions.forEach(([x, z, s], i) => {
+    dummy.position.set(x, s * 0.34, z);
+    dummy.rotation.set(rng() * 1.5, rng() * Math.PI * 2, rng() * 1.2);
+    dummy.scale.set(s * (0.85 + rng() * 0.4), s * 0.62, s * (0.8 + rng() * 0.4));
+    dummy.updateMatrix();
+    rockInst.setMatrixAt(i, dummy.matrix);
+    rockInst.setColorAt(i, rockTints[i % rockTints.length]);
+  });
+  rockInst.instanceMatrix.needsUpdate = true;
+  if (rockInst.instanceColor) rockInst.instanceColor.needsUpdate = true;
+  rockInst.computeBoundingSphere();
+  root.add(rockInst);
+
+  const bushGeo = new THREE.IcosahedronGeometry(1, 0);
+  const bushMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.88, flatShading: true });
+  const bushPositions = [];
+  let bTries = 0;
+  while (bushPositions.length < (isSoftwareGl ? 72 : 124) && bTries < 2200) {
+    bTries++;
+    const x = (rng() - 0.5) * 690;
+    const z = -292 + rng() * 560;
+    if (isInsideAnyPlotOrRoad(x, z, 4.5)) continue;
+    bushPositions.push([x, z, 0.72 + rng() * 0.85]);
+  }
+  const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, bushPositions.length);
+  const bushTints = [new THREE.Color("#2e6632"), new THREE.Color("#3c7a38"), new THREE.Color("#48823c"), new THREE.Color("#25572c")];
+  bushPositions.forEach(([x, z, s], i) => {
+    dummy.position.set(x, s * 0.52, z);
+    dummy.rotation.set(rng() * 0.6, rng() * Math.PI * 2, rng() * 0.4);
+    dummy.scale.set(s * 1.25, s * 0.72, s * 1.15);
+    dummy.updateMatrix();
+    bushInst.setMatrixAt(i, dummy.matrix);
+    bushInst.setColorAt(i, bushTints[i % bushTints.length]);
+  });
+  bushInst.instanceMatrix.needsUpdate = true;
+  if (bushInst.instanceColor) bushInst.instanceColor.needsUpdate = true;
+  bushInst.computeBoundingSphere();
+  root.add(bushInst);
+
   buildWayfindingSignposts(root, { darkMetalMat, goldMat, isSoftwareGl, maxAniso, collision });
 
   // 13. Sponsor LED Billboards, Campus Street Props (Arrows/STOP/Speed Bumps/Curbs/Flags/Benches/Planters) & True Endless South Avenue
@@ -801,6 +928,8 @@ export function buildCampus(scene, renderer, { isMobile = false, isSoftwareGl = 
   const update = (dt, elapsed, sim, playerState) => {
     swayUniforms.uTime.value = elapsed;
     swayUniforms.uWind.value = sim.gustWind ?? sim.currentWind;
+    lampHaloMat.opacity = THREE.MathUtils.lerp(lampHaloMat.opacity, sim.lampsOn ? (sim.isLow ? 0.24 : 0.42) : 0.0, 1 - Math.exp(-3.2 * dt));
+    fountain.update(elapsed, sim.lampsOn);
     construction.update(dt, elapsed, sim.weather.isRain, sim.drySeconds);
     rainfx.update(dt, elapsed, sim, playerState);
     living.update(dt, elapsed, sim, playerState);

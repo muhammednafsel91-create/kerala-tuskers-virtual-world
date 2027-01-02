@@ -125,12 +125,12 @@ export function createEmergencyManager({
   });
 
   const firefighters = [
-    makeResponder({ shirtColor: "#b82222", pantsColor: "#1a1d20", vestColor: "#e6b835", skinColor: "#8f5d3e", role: "fan" }),
-    makeResponder({ shirtColor: "#b82222", pantsColor: "#1a1d20", vestColor: "#e6b835", skinColor: "#b5825d", role: "fan" }),
+    makeResponder({ shirtColor: "#b82222", pantsColor: "#1a1d20", vestColor: "#e6b835", skinColor: "#8f5d3e", role: "firefighter" }),
+    makeResponder({ shirtColor: "#b82222", pantsColor: "#1a1d20", vestColor: "#e6b835", skinColor: "#b5825d", role: "firefighter" }),
   ];
   const paramedics = [
-    makeResponder({ shirtColor: "#f2f4f2", pantsColor: "#1e3a5f", vestColor: "#2e8b57", skinColor: "#9c6b49", role: "fan" }),
-    makeResponder({ shirtColor: "#f2f4f2", pantsColor: "#1e3a5f", vestColor: "#2e8b57", skinColor: "#c28f6a", role: "fan" }),
+    makeResponder({ shirtColor: "#f2f4f2", pantsColor: "#1e3a5f", vestColor: "#2e8b57", skinColor: "#9c6b49", role: "medic" }),
+    makeResponder({ shirtColor: "#f2f4f2", pantsColor: "#1e3a5f", vestColor: "#2e8b57", skinColor: "#c28f6a", role: "medic" }),
   ];
   const drivers = [
     makeResponder({ shirtColor: "#39526b", pantsColor: "#1b1d1f", skinColor: "#a77452", role: "fan" }),

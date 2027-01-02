@@ -14,6 +14,20 @@ import {
   createObVanSignTexture,
 } from "./textures.js";
 import { createEmergencyManager } from "./emergencies.js";
+import { createStylizedHuman } from "./geometricStyle.js";
+
+let _npcSeedCounter = 1;
+const _headlightConeGeo = new THREE.ConeGeometry(0.95, 5.8, 7, 1, true);
+_headlightConeGeo.rotateX(Math.PI / 2);
+_headlightConeGeo.translate(0, 0, 2.9);
+const _headlightConeMat = new THREE.MeshBasicMaterial({
+  color: "#ffebb2",
+  transparent: true,
+  opacity: 0.0,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+});
 
 function dampAngle(current, target, lambda, dt) {
   const diff = Math.atan2(Math.sin(target - current), Math.cos(target - current));
@@ -40,207 +54,17 @@ function createNpcMesh({
   umbrellaColor = null,
   role = "fan",
 }) {
-  const isGuard = role === "guard";
-  const root = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.64 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.78 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.82 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.82 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: "#15181a", roughness: 0.42, metalness: 0.55 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: "#d4af37", roughness: 0.3, metalness: 0.78 });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: "#eae9e3", roughness: 0.48 });
-
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.46, 0.20), shirtMat);
-  torso.position.y = 1.18;
-  torso.castShadow = true;
-  root.add(torso);
-
-  const shoulderBridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.26, 6, 10), shirtMat);
-  shoulderBridge.rotation.z = Math.PI / 2;
-  shoulderBridge.scale.set(1.0, 1.0, 1.08);
-  shoulderBridge.position.y = 1.375;
-  shoulderBridge.castShadow = true;
-  root.add(shoulderBridge);
-
-  const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.156, 0.145, 0.14, 12), pantsMat);
-  pelvis.position.y = 0.90;
-  root.add(pelvis);
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.068, 0.11, 10), skinMat);
-  neck.position.y = 1.465;
-  root.add(neck);
-
-  if (vestColor) {
-    const vest = new THREE.Mesh(
-      new THREE.BoxGeometry(0.38, 0.38, 0.222),
-      new THREE.MeshStandardMaterial({ color: vestColor, roughness: 0.62 }),
-    );
-    vest.position.y = 1.19;
-    root.add(vest);
-  }
-  if (isGuard) {
-    for (const sx of [-0.17, 0.17]) {
-      const ep = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.032, 0.12), goldMat);
-      ep.position.set(sx, 1.455, 0);
-      root.add(ep);
-    }
-    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.068, 0.022), goldMat);
-    badge.position.set(0.095, 1.24, 0.108);
-    root.add(badge);
-  }
-
-  const head = new THREE.Group();
-  head.position.set(0, 1.62, 0);
-  root.add(head);
-
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.114, 14, 12), skinMat);
-  skull.scale.set(0.90, 1.10, 0.98);
-  skull.castShadow = true;
-  head.add(skull);
-
-  if (isGuard) {
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.108, 0.072, 12), darkMat);
-    cap.position.y = 0.092;
-    head.add(cap);
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.02, 0.11), darkMat);
-    brim.position.set(0, 0.064, 0.092);
-    head.add(brim);
-    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.032, 0.016), goldMat);
-    crest.position.set(0, 0.098, 0.114);
-    head.add(crest);
-  } else {
-    const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.12, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
-      hairMat,
-    );
-    hair.scale.set(0.96, 1.06, 1.02);
-    hair.position.set(0, 0.018, -0.008);
-    hair.rotation.x = -0.2;
-    head.add(hair);
-  }
-
-  const armL = new THREE.Group();
-  armL.position.set(-0.228, 1.375, 0);
-  const aLUp = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.16, 4, 8), shirtMat);
-  aLUp.position.y = -0.10;
-  armL.add(aLUp);
-  const aLLow = new THREE.Mesh(new THREE.CapsuleGeometry(0.039, 0.21, 4, 8), skinMat);
-  aLLow.position.y = -0.33;
-  armL.add(aLLow);
-  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.043, 7, 6), skinMat);
-  handL.position.y = -0.47;
-  armL.add(handL);
-  root.add(armL);
-
-  const armR = new THREE.Group();
-  armR.position.set(0.228, 1.375, 0);
-  const aRUp = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.16, 4, 8), shirtMat);
-  aRUp.position.y = -0.10;
-  armR.add(aRUp);
-  const aRLow = new THREE.Mesh(new THREE.CapsuleGeometry(0.039, 0.21, 4, 8), skinMat);
-  aRLow.position.y = -0.33;
-  armR.add(aRLow);
-  const handR = new THREE.Mesh(new THREE.SphereGeometry(0.043, 7, 6), skinMat);
-  handR.position.y = -0.47;
-  armR.add(handR);
-  root.add(armR);
-
-  const legL = new THREE.Group();
-  legL.position.set(-0.092, 0.85, 0);
-  const lMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.62, 4, 8), pantsMat);
-  lMesh.position.y = -0.39;
-  lMesh.castShadow = true;
-  legL.add(lMesh);
-  const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.106, 0.072, 0.23), shoeMat);
-  shoeL.position.set(0, -0.80, 0.05);
-  legL.add(shoeL);
-  root.add(legL);
-
-  const legR = new THREE.Group();
-  legR.position.set(0.092, 0.85, 0);
-  const rMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.62, 4, 8), pantsMat);
-  rMesh.position.y = -0.39;
-  rMesh.castShadow = true;
-  legR.add(rMesh);
-  const shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.106, 0.072, 0.23), shoeMat);
-  shoeR.position.set(0, -0.80, 0.05);
-  legR.add(shoeR);
-  root.add(legR);
-
-  let recMat = null;
-  if (role === "cameraman") {
-    const camRig = new THREE.Group();
-    camRig.position.set(0.155, 1.49, 0.12);
-    const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.13, 0.36), darkMat);
-    camRig.add(camBody);
-    const topHandle = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.042, 0.20), darkMat);
-    topHandle.position.set(0, 0.088, -0.01);
-    camRig.add(topHandle);
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.058, 0.16, 10), darkMat);
-    lens.rotation.x = Math.PI / 2;
-    lens.position.set(0, 0, 0.25);
-    camRig.add(lens);
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.10, 0.045), darkMat);
-    hood.position.set(0, 0, 0.34);
-    camRig.add(hood);
-    recMat = new THREE.MeshStandardMaterial({
-      color: "#ff2a2a",
-      emissive: new THREE.Color("#ff1f1f"),
-      emissiveIntensity: 3.0,
-      roughness: 0.2,
-    });
-    const recLed = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), recMat);
-    recLed.position.set(-0.06, 0.058, 0.19);
-    camRig.add(recLed);
-    root.add(camRig);
-    armR.rotation.x = -1.02;
-    armL.rotation.x = -0.78;
-    armL.rotation.z = 0.24;
-  } else if (role === "reporter") {
-    const mic = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.21, 7), darkMat);
-    mic.rotation.x = Math.PI / 2;
-    mic.position.set(0, -0.47, 0.10);
-    armR.add(mic);
-    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.058, 0.058), goldMat);
-    flag.position.set(0, -0.47, 0.16);
-    armR.add(flag);
-    const micHead = new THREE.Mesh(
-      new THREE.SphereGeometry(0.032, 8, 7),
-      new THREE.MeshStandardMaterial({ color: "#2b2e30", roughness: 0.85 }),
-    );
-    micHead.position.set(0, -0.47, 0.23);
-    armR.add(micHead);
-    armR.rotation.x = -1.0;
-    armL.rotation.x = -0.35;
-  }
-
-  // Optional overhead umbrella for road/sidewalk walking NPCs (shown smoothly during rain)
-  let umbrella = null;
-  if (umbrellaColor) {
-    umbrella = new THREE.Group();
-    umbrella.position.set(0.18, 1.38, 0.08);
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.012, 0.012, 0.88, 6),
-      darkMat,
-    );
-    shaft.position.y = 0.44;
-    umbrella.add(shaft);
-    const canopy = new THREE.Mesh(
-      new THREE.ConeGeometry(0.68, 0.22, 10, 1, false),
-      new THREE.MeshStandardMaterial({ color: umbrellaColor, roughness: 0.45, metalness: 0.1 }),
-    );
-    canopy.position.y = 0.86;
-    canopy.castShadow = true;
-    umbrella.add(canopy);
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.015, 0.07, 6), goldMat);
-    tip.position.y = 0.99;
-    umbrella.add(tip);
-    umbrella.scale.setScalar(0.001);
-    umbrella.visible = false;
-    root.add(umbrella);
-  }
-
-  return { root, armL, armR, legL, legR, recMat, role, umbrella };
+  return createStylizedHuman({
+    shirtColor,
+    pantsColor,
+    hairColor,
+    skinColor,
+    vestColor,
+    umbrellaColor,
+    role,
+    frontSign: 1,
+    seed: _npcSeedCounter++,
+  });
 }
 
 /**
@@ -319,6 +143,11 @@ function createVehicle({
     const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.08), headlightMat);
     hl.position.set(sx, groundClear + bodyH * 0.56, len / 2 + 0.02);
     root.add(hl);
+    // Volumetric additive headlight cone (zero PointLight cost; fades in smoothly at dusk/rain/night)
+    const beam = new THREE.Mesh(_headlightConeGeo, _headlightConeMat);
+    beam.position.set(sx, groundClear + bodyH * 0.46, len / 2 + 0.06);
+    beam.rotation.x = 0.08;
+    root.add(beam);
     const tl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.08), taillightMat);
     tl.position.set(sx, groundClear + bodyH * 0.6, -len / 2 - 0.02);
     root.add(tl);
@@ -1089,10 +918,15 @@ export function buildLivingCampus(
   shBase.position.y = 0.04; shBase.receiveShadow = true; shelter.add(shBase);
   // 4 pairs of matte-black steel support posts (west side taller for sloped drainage to east)
   for (const pz of [-8.2, -2.7, 2.7, 8.2]) {
-    const postW = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.65, 8), darkMetalMat);
+    const postW = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.65, 8), darkMetalMat);
     postW.position.set(-2.95, 1.825, pz); postW.castShadow = !isSoftwareGl; shelter.add(postW);
-    const postE = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.18, 8), darkMetalMat);
+    const postE = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.18, 8), darkMetalMat);
     postE.position.set(2.95, 1.59, pz); postE.castShadow = !isSoftwareGl; shelter.add(postE);
+    // Angled steel knee brace under canopy overhang
+    const braceW = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.92, 0.08), goldMat);
+    braceW.position.set(-2.62, 3.22, pz); braceW.rotation.z = -0.68; shelter.add(braceW);
+    const braceE = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, 0.08), goldMat);
+    braceE.position.set(2.62, 2.86, pz); braceE.rotation.z = 0.68; shelter.add(braceE);
     collision?.addCircle(51.5 - 2.95, 95.0 + pz, 0.24, "p02_shelter_post");
     collision?.addCircle(51.5 + 2.95, 95.0 + pz, 0.24, "p02_shelter_post");
   }
@@ -1391,10 +1225,11 @@ export function buildLivingCampus(
     mBody.position.y = 1.225; mBody.castShadow = !isSoftwareGl; mb.add(mBody);
     const mGlass = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.96, 2.15), boothWinMat);
     mGlass.position.y = 1.68; mb.add(mGlass);
-    const mRoof = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.2, 3.05), darkMetalMat);
-    mRoof.position.y = 2.55; mb.add(mRoof);
-    const mTrim = new THREE.Mesh(new THREE.BoxGeometry(2.92, 0.08, 3.12), goldMat);
-    mTrim.position.y = 2.68; mb.add(mTrim);
+    const mRoof = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.22, 0.26, 4), darkMetalMat);
+    mRoof.rotation.y = Math.PI / 4;
+    mRoof.position.y = 2.58; mb.add(mRoof);
+    const mTrim = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.09, 3.24), goldMat);
+    mTrim.position.y = 2.46; mb.add(mTrim);
     group.add(mb);
     collision?.addBoxCentered(side * 12.6, 232.0, 2.6, 2.8, "main_gate_booth");
 
@@ -1675,12 +1510,18 @@ export function buildLivingCampus(
   const fans = fanPalette.map(([shirt, vest], idx) => {
     const zone = fanZones[idx % fanZones.length];
     const isRoadFan = Boolean(zone.road);
+    const fanRole = zone.plaza && (idx === 2 || idx === 6 || idx === 10 || idx === 14)
+      ? "footballer"
+      : zone.plaza && idx === 12
+        ? "coach"
+        : "fan";
     const npc = createNpcMesh({
-      shirtColor: shirt,
-      vestColor: vest,
+      shirtColor: fanRole === "coach" ? "#141618" : shirt,
+      vestColor: fanRole === "footballer" ? null : vest,
+      pantsColor: fanRole === "footballer" ? "#141618" : "#1a1d20",
       skinColor: skins[idx % skins.length],
       umbrellaColor: isRoadFan ? umbrellaColors[idx % umbrellaColors.length] : null,
-      role: "fan",
+      role: fanRole,
     });
     npc.root.position.copy(pickPointInZone(zone));
     group.add(npc.root);
@@ -1865,6 +1706,7 @@ export function buildLivingCampus(
     const lowVis = lampsOn || sim.currentRain > 0.25;
     const lk = 1 - Math.exp(-3.2 * dt);
     vehicleHeadlightMat.emissiveIntensity = THREE.MathUtils.lerp(vehicleHeadlightMat.emissiveIntensity, lowVis ? 3.2 : 0.14, lk);
+    _headlightConeMat.opacity = THREE.MathUtils.lerp(_headlightConeMat.opacity, lowVis ? (sim.isLow ? 0.08 : 0.16) : 0.0, lk);
     vehicleTaillightMat.emissiveIntensity = THREE.MathUtils.lerp(vehicleTaillightMat.emissiveIntensity, lowVis ? 2.4 : 0.25, lk);
     boothWinMat.emissiveIntensity = THREE.MathUtils.lerp(boothWinMat.emissiveIntensity, lampsOn ? 2.5 : 0.1, lk);
     stageLightMat.emissiveIntensity = THREE.MathUtils.lerp(stageLightMat.emissiveIntensity, lampsOn || partyState.active ? 3.2 : 0.16, lk);

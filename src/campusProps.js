@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { getBeveledPlanterGeo } from "./geometricStyle.js";
 
 function createLaneArrowTexture() {
   const c = document.createElement("canvas");
@@ -153,6 +154,67 @@ export function buildCampusProps(root, {
   // Approach to Grand Entrance Arch (south side z=240.5)
   addStopBar(-3.8, 240.5, 6.2, 0.55);
 
+  // 2b. Crisp Geometric Crosswalks (Zebra Stripes) & Rounded Intersection Corner Aprons
+  const zebraMat = new THREE.MeshBasicMaterial({
+    color: "#f0eee6", transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
+  });
+  const addZebra = (cx, cz, spanW, vertical = false) => {
+    const count = 6;
+    const step = spanW / count;
+    const geo = new THREE.PlaneGeometry(vertical ? 2.8 : step * 0.52, vertical ? step * 0.52 : 2.8);
+    geo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < count; i++) {
+      const off = -spanW / 2 + step * (i + 0.5);
+      const m = new THREE.Mesh(geo, zebraMat);
+      m.position.set(vertical ? cx : cx + off, 0.048, vertical ? cz + off : cz);
+      root.add(m);
+    }
+  };
+  // Main Concourse x South Main Ave (0, 140) — all 4 legs
+  addZebra(0, 151.2, 13.6, false);
+  addZebra(0, 128.8, 13.6, false);
+  addZebra(-11.2, 140, 13.6, true);
+  addZebra(11.2, 140, 13.6, true);
+  // Fan Plaza side junctions (±66, 140)
+  addZebra(-66, 130.0, 9.0, false);
+  addZebra(66, 130.0, 9.0, false);
+  // Grand Entrance Arch approach crossing (z = 242.5)
+  addZebra(0, 242.5, 13.8, false);
+
+  // Rounded geometric intersection corner curb flares around (0, 140)
+  const apronGeo = new THREE.CylinderGeometry(2.6, 2.6, 0.14, 8, 1, false, 0, Math.PI / 2);
+  for (const [cx, cz, ry] of [
+    [-8.6, 131.4, Math.PI],
+    [8.6, 131.4, Math.PI / 2],
+    [-8.6, 148.6, -Math.PI / 2],
+    [8.6, 148.6, 0],
+  ]) {
+    const fl = new THREE.Mesh(apronGeo, concreteMat);
+    fl.position.set(cx, 0.07, cz);
+    fl.rotation.y = ry;
+    fl.receiveShadow = true;
+    root.add(fl);
+  }
+
+  // Instanced matte-black & gold hexagonal bollards framing the Entrance Arch approach (clear of lanes & spawn!)
+  const archBollCoords = [];
+  for (const z of [216, 222, 238, 244, 249]) {
+    archBollCoords.push([-10.2, z], [10.2, z]);
+  }
+  const bBodyInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.14, 0.86, 6), darkMetalMat, archBollCoords.length);
+  const bCapInst = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.11, 0), goldMat, archBollCoords.length);
+  const bd = new THREE.Object3D();
+  archBollCoords.forEach(([bx, bz], i) => {
+    bd.position.set(bx, 0.43, bz); bd.rotation.set(0, 0, 0); bd.scale.set(1, 1, 1); bd.updateMatrix();
+    bBodyInst.setMatrixAt(i, bd.matrix);
+    bd.position.set(bx, 0.90, bz); bd.updateMatrix();
+    bCapInst.setMatrixAt(i, bd.matrix);
+    collision?.addCircle(bx, bz, 0.18, "arch_bollard");
+  });
+  bBodyInst.instanceMatrix.needsUpdate = true;
+  bCapInst.instanceMatrix.needsUpdate = true;
+  root.add(bBodyInst, bCapInst);
+
   // 3. Subtle Kerala-style Yellow & Black Speed Bumps along main approaches
   const bumpGeo = new THREE.CylinderGeometry(0.45, 0.45, 14.8, 10, 1, false, 0, Math.PI);
   bumpGeo.rotateZ(Math.PI / 2);
@@ -219,33 +281,37 @@ export function buildCampusProps(root, {
   ];
   for (const [fx, fz, fy] of flagCoords) addFlag(fx, fz, fy);
 
-  // 6. Modern Matte Black & Teak Benches + Tidy Black/Gold Dustbins
+  // 6. Stylized Geometric A-Frame Teak Benches + Hexagonal Black/Gold Dustbins
   const addBench = (x, z, yaw = 0) => {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = yaw;
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.09, 0.56), woodMat);
-    seat.position.y = 0.48; seat.castShadow = !isSoftwareGl; g.add(seat);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.42, 0.08), woodMat);
-    back.position.set(0, 0.78, -0.24); back.rotation.x = -0.14; g.add(back);
-    for (const sx of [-0.82, 0.82]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.48, 0.5), darkMetalMat);
-      leg.position.set(sx, 0.24, 0); g.add(leg);
+    for (const sz of [-0.17, 0, 0.17]) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.06, 0.13), woodMat);
+      slat.position.set(0, 0.48, sz); slat.castShadow = !isSoftwareGl; g.add(slat);
     }
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.03, 0.04), goldMat);
-    trim.position.set(0, 0.99, -0.27); g.add(trim);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.36, 0.07), woodMat);
+    back.position.set(0, 0.78, -0.24); back.rotation.x = -0.16; g.add(back);
+    for (const sx of [-0.82, 0.82]) {
+      const legF = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.08), darkMetalMat);
+      legF.position.set(sx, 0.24, 0.18); legF.rotation.x = 0.24; g.add(legF);
+      const legB = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.08), darkMetalMat);
+      legB.position.set(sx, 0.24, -0.18); legB.rotation.x = -0.24; g.add(legB);
+    }
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.04, 0.05), goldMat);
+    trim.position.set(0, 0.97, -0.27); g.add(trim);
     root.add(g);
     collision?.addBoxCentered(x, z, yaw === 0 || Math.abs(yaw) === Math.PI ? 2.2 : 0.7, yaw === 0 || Math.abs(yaw) === Math.PI ? 0.7 : 2.2, "bench");
   };
   const addDustbin = (x, z) => {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.21, 0.78, 10), darkMetalMat);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.20, 0.78, 6), darkMetalMat);
     body.position.y = 0.39; body.castShadow = !isSoftwareGl; g.add(body);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.252, 0.252, 0.07, 10), goldMat);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.262, 0.262, 0.075, 6), goldMat);
     band.position.y = 0.64; g.add(band);
-    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.14, 10), goldMat);
-    lid.position.y = 0.84; g.add(lid);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.15, 6), goldMat);
+    lid.position.y = 0.85; g.add(lid);
     root.add(g);
     collision?.addCircle(x, z, 0.28, "dustbin");
   };
@@ -260,29 +326,32 @@ export function buildCampusProps(root, {
     [-10.2, 241.5], [10.2, 241.5], [-10.2, 168], [10.2, 168],
   ]) addDustbin(dx, dz);
 
-  // 7. Raised Kerala Planter Beds with Lush Foliage & Flowering Shrubs
-  const shrubGeo = new THREE.IcosahedronGeometry(0.56, 1);
-  const flowerGeo = new THREE.DodecahedronGeometry(0.16, 0);
+  // 7. Faceted Chamfered Kerala Planter Beds with Low-Poly Foliage & Flowering Shrubs
+  const shrubGeo = new THREE.IcosahedronGeometry(0.56, 0);
+  const flowerGeo = new THREE.OctahedronGeometry(0.17, 0);
+  const flatShrubMat = shrubMat.clone();
+  flatShrubMat.flatShading = true;
   const addPlanterBed = (cx, cz, w, d) => {
     const g = new THREE.Group();
     g.position.set(cx, 0, cz);
-    const box = new THREE.Mesh(new THREE.BoxGeometry(w, 0.42, d), concreteMat);
-    box.position.y = 0.21; box.receiveShadow = true; box.castShadow = !isSoftwareGl; g.add(box);
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.08, d + 0.14), goldMat);
+    const box = new THREE.Mesh(getBeveledPlanterGeo(w, d, 0.44, 0.48), concreteMat);
+    box.receiveShadow = true; box.castShadow = !isSoftwareGl; g.add(box);
+    const rim = new THREE.Mesh(getBeveledPlanterGeo(w + 0.14, d + 0.14, 0.07, 0.5), goldMat);
     rim.position.y = 0.42; g.add(rim);
-    const soil = new THREE.Mesh(new THREE.BoxGeometry(w - 0.36, 0.08, d - 0.36), soilMat);
-    soil.position.y = 0.41; g.add(soil);
+    const soil = new THREE.Mesh(getBeveledPlanterGeo(w - 0.38, d - 0.38, 0.06, 0.35), soilMat);
+    soil.position.y = 0.43; g.add(soil);
 
     const n = Math.max(3, Math.floor((w * d) / 4.2));
     for (let i = 0; i < n; i++) {
       const px = ((i + 0.5) / n - 0.5) * (w - 1.1);
       const pz = (Math.sin(i * 2.7 + cx) * 0.32) * (d - 1.0);
-      const sh = new THREE.Mesh(shrubGeo, shrubMat);
+      const sh = new THREE.Mesh(shrubGeo, flatShrubMat);
       sh.scale.set(0.9 + (i % 3) * 0.18, 0.72 + (i % 2) * 0.18, 0.85 + ((i + 1) % 3) * 0.14);
-      sh.position.set(px, 0.72, pz);
+      sh.position.set(px, 0.76, pz);
+      sh.rotation.set(i * 0.3, i * 1.1, 0);
       g.add(sh);
       const fl = new THREE.Mesh(flowerGeo, flowerMats[i % flowerMats.length]);
-      fl.position.set(px + 0.18 * (i % 2 ? 1 : -1), 1.08, pz + 0.12);
+      fl.position.set(px + 0.18 * (i % 2 ? 1 : -1), 1.12, pz + 0.12);
       g.add(fl);
     }
     root.add(g);
